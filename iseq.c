@@ -44,6 +44,8 @@
 #include "insns.inc"
 #include "insns_info.inc"
 
+#include "inject.h"
+
 VALUE rb_cISeq;
 static VALUE iseqw_new(const rb_iseq_t *iseq);
 static const rb_iseq_t *iseqw_check(VALUE iseqw);
@@ -3880,6 +3882,17 @@ iseqw_script_lines(VALUE self)
  *
  *  Of course, this class is MRI specific.
  */
+#ifdef LRACTOR_ENABLE
+VALUE
+iseqw_s_compile_direct(VALUE src)
+{
+    VALUE file = rb_fstring_lit("<compiled>");
+    VALUE path = file;
+    VALUE line = INT2FIX(1);
+    VALUE opt = Qnil;
+    return iseqw_new(rb_iseq_compile_with_option(src, file, path, line, opt));
+}
+#endif
 
 void
 Init_ISeq(void)

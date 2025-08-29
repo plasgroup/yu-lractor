@@ -52,6 +52,7 @@
 #include <stdarg.h>
 
 #include "ruby_assert.h"
+#include "inject.h"
 
 #define RVALUE_SIZE (sizeof(struct RBasic) + sizeof(VALUE[RBIMPL_RVALUE_EMBED_LEN_MAX]))
 
@@ -1047,14 +1048,22 @@ typedef struct rb_thread_struct {
             void *arg;
         } func;
     } invoke_arg;
-
+#ifdef LRACTOR_ENABLE
+enum thread_invoke_type {
+        thread_invoke_type_none = 0,
+        thread_invoke_type_proc,
+        thread_invoke_type_ractor_proc,
+        thread_invoke_type_func,
+        thread_invoke_type_lractor
+    } invoke_type;
+#else
     enum thread_invoke_type {
         thread_invoke_type_none = 0,
         thread_invoke_type_proc,
         thread_invoke_type_ractor_proc,
         thread_invoke_type_func
     } invoke_type;
-
+#endif //LRACTOR_ENABLE
     /* statistics data for profiler */
     VALUE stat_insn_usage;
 
@@ -1977,6 +1986,14 @@ int rb_vm_check_ints_blocking(rb_execution_context_t *ec);
 void rb_vm_cond_wait(rb_vm_t *vm, rb_nativethread_cond_t *cond);
 void rb_vm_cond_timedwait(rb_vm_t *vm, rb_nativethread_cond_t *cond, unsigned long msec);
 
+#ifdef LRACTOR_ENABLE
+// ractor_direct.h
+bool lractor_stop_all_p();
+// inject.h
+bool rb_inject_get_is_ractor_direct();
+int rb_inject_get_lractor_id();
+#endif //LRACTOR_ENABLE
+
 #define RUBY_VM_CHECK_INTS(ec) rb_vm_check_ints(ec)
 static inline void
 rb_vm_check_ints(rb_execution_context_t *ec)
@@ -1990,6 +2007,12 @@ rb_vm_check_ints(rb_execution_context_t *ec)
     if (UNLIKELY(RUBY_VM_INTERRUPTED_ANY(ec))) {
         rb_threadptr_execute_interrupts(rb_ec_thread_ptr(ec), 0);
     }
+#ifdef LRACTOR_ENABLE
+    if (UNLIKELY(lractor_stop_all_p() && rb_inject_get_is_ractor_direct())) {
+        //rb_raise(rb_eRuntimeError,"lractor rumtimeerror");
+         rb_threadptr_execute_interrupts(rb_ec_thread_ptr(ec), 0);
+    }
+#endif //LRACTOR_ENABLE
 }
 
 /* tracer */

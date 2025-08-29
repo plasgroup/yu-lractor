@@ -251,3 +251,12 @@ lcov*.info
 
 # /wasm/
 /wasm/tests/*.wasm
+
+stP1kAlM
+
+# # ATT_EXP
+# /exp_dir
+/miniruby_proxy
+/miniruby_vanilla
+/miniruby_exp
+/inject_lractor_statisc.h

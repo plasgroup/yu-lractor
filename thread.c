@@ -99,6 +99,7 @@
 #include "ractor_core.h"
 #include "vm_debug.h"
 #include "vm_sync.h"
+#include "inject.h"
 
 #if USE_RJIT && defined(HAVE_SYS_WAIT_H)
 #include <sys/wait.h>
@@ -260,6 +261,9 @@ timeout_prepare(rb_hrtime_t **to, rb_hrtime_t *rel, rb_hrtime_t *end,
 }
 
 MAYBE_UNUSED(NOINLINE(static int thread_start_func_2(rb_thread_t *th, VALUE *stack_start)));
+#ifdef LRACTOR_ENABLE
+MAYBE_UNUSED(NOINLINE(static int thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)));
+#endif
 
 static void
 ubf_sigwait(void *ignore)
@@ -608,6 +612,55 @@ thread_do_start_proc(rb_thread_t *th)
     }
 }
 
+#ifdef LRACTOR_ENABLE
+
+static VALUE
+thread_do_start_lractor(rb_thread_t *th)
+{
+    VALUE args = th->ractor->lractor_exec_info.args;
+    const VALUE *args_ptr;
+    int args_len;
+    //printf("%s %d\n", __FILE__, __LINE__);
+    VALUE procval =  th->ractor->lractor_exec_info.proc;
+    rb_proc_t *proc;
+    //printf("%s %d\n", __FILE__, __LINE__);
+    GetProcPtr(procval, proc);
+
+    th->ec->errinfo = Qnil;
+    //printf("%s %d\n", __FILE__, __LINE__);
+    //printf("proc addr val:%p %lx\n", proc, procval);
+    th->ec->root_lep = rb_vm_proc_local_ep(procval);
+    th->ec->root_svar = Qfalse;
+
+    //vm_check_ints_blocking(th->ec);
+    //printf("%s %d\n", __FILE__, __LINE__);
+    VALUE self = rb_ractor_self(th->ractor);
+    //VM_ASSERT(FIXNUM_P(args));
+    args_len = RARRAY_LENINT(args);
+    args_ptr = ALLOCA_N(VALUE, args_len);
+    //printf("%s %d\n", __FILE__, __LINE__);
+    RARRAY_PTR_USE(args, ptr,
+    {
+        VALUE *mut_ptr = (VALUE *)args_ptr;
+        for (int i = 1; i < args_len; ++i)
+        {
+            mut_ptr[i] = ptr[i]; 
+        }
+        mut_ptr[0] = LONG2FIX(th->ractor->lractor_exec_info.lractor_id);
+    });
+    
+    //rb_ractor_receive_parameters(th->ec, th->ractor, args_len, (VALUE *)args_ptr);
+    //vm_check_ints_blocking(th->ec);
+    return rb_vm_invoke_proc_with_self(
+        th->ec, proc, self,
+        args_len, args_ptr,
+        th->invoke_arg.proc.kw_splat,
+        VM_BLOCK_HANDLER_NONE
+    );
+}
+
+#endif
+
 static void
 thread_do_start(rb_thread_t *th)
 {
@@ -629,7 +682,11 @@ thread_do_start(rb_thread_t *th)
       case thread_invoke_type_func:
         result = (*th->invoke_arg.func.func)(th->invoke_arg.func.arg);
         break;
-
+#ifdef LRACTOR_ENABLE
+      case thread_invoke_type_lractor:
+        result = thread_do_start_lractor(th);
+        break;
+#endif
       case thread_invoke_type_none:
         rb_bug("unreachable");
     }
@@ -793,6 +850,472 @@ thread_start_func_2(rb_thread_t *th, VALUE *stack_start)
     return 0;
 }
 
+
+#ifdef LRACTOR_ENABLE
+
+static int64_t
+thread_sync_lractor_array_result(rb_ractor_t *r)
+{
+    #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_RESULT)
+    thread_time_stamp_record_point_c("thread_sync_lractor_array_result_enter");
+    //thread_inc_name_point_c("thread_do_start_enter","thread_do_start_end", "thread_do_start");
+    #endif
+    VALUE result = r->lractor_exec_info.result;
+    VALUE output_ary = r->lractor_exec_info.output_array;
+    inject_lractors_ready_to_sync_result_counter_inc_c();
+    if (UNLIKELY(!RB_TYPE_P(result, T_ARRAY) || inject_lractor_lractor_bad_result_c()))
+    {
+        inject_set_lractorlractor_bad_result_c(true);
+        // if (r->lractor_exec_info.notify.next_offset_begin != NULL) {
+        //     //printf("rid:%ld find next can be notified\n", r->lractor_exec_info.lractor_id);
+        //     // inject_weak_up_lractor_sync_result_c(r->lractor_exec_info.lractor_id + 1,
+        //     //                                         r->lractor_exec_info.notify.next_offset_begin,
+        //     //                                         -1);
+            // inject_weak_up_lractor_sync_result_polling_c(r->lractor_exec_info.lractor_id + 1,
+            //                                         r->lractor_exec_info.notify.next_offset_begin,
+            //                                         -1);
+            // }
+        return -1;
+    }
+
+    //r->lractor_exec_info.notify.iterations = RARRAY_LEN(result);
+    #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_RUN_DURATION)
+            thread_timer_begin_rid_c(r->lractor_exec_info.lractor_id);
+    #endif
+    if (r->lractor_exec_info.lractor_id != 0)
+    {
+        // inject_lractor_wait_sync_result_c(r->lractor_exec_info.lractor_id,
+        //                                 &(r->lractor_exec_info.notify.offset_begin));
+        inject_lractor_wait_sync_result_polling_c(r->lractor_exec_info.lractor_id,
+                                        &(r->lractor_exec_info.notify.offset_begin));
+         #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_RESULT)
+         thread_time_stamp_record_point_c("result_sync_weak_up");
+         thread_inc_name_point_c("thread_sync_lractor_array_result_enter","result_sync_weak_up", "result_sync_continue");
+         #endif
+        if (inject_lractor_lractor_bad_result_c())
+        {
+            return -1;
+        }
+    }
+    else {
+        r->lractor_exec_info.notify.offset_begin = 0;
+    }
+
+
+    if (r->lractor_exec_info.lractor_id == 0) {
+        while (true)
+        {
+            if (inject_lractors_get_ready_to_sync_result_counter_c() >= r->lractor_exec_info.total_lractors)
+            {
+                break;
+            }
+        }
+        if (inject_lractor_lractor_bad_result_c()) {
+            return -1;
+        }
+        #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_RESULT)
+         thread_time_stamp_record_point_c("worker_1_barrier");
+         thread_inc_name_point_c("thread_sync_lractor_array_result_enter","worker_1_barrier", "worker_1_barrier");
+        #endif
+        rb_ractor_t **rs = (rb_ractor_t **)inject_get_lractors_raw_ptr_c();
+        int64_t total_size = 0;
+        
+        for (int i = 0; i < r->lractor_exec_info.total_lractors; ++i) {
+            VALUE lractor_result = rs[i]->lractor_exec_info.result;
+            total_size += RARRAY_LEN(lractor_result);
+        }
+
+        RB_FL_SET(output_ary, FL_RACTOR_LOCAL);
+        //rb_ary_reverse(output_ary, output_len);
+        rb_ary_resize(output_ary, total_size);
+        RB_FL_UNSET(output_ary, FL_RACTOR_LOCAL);
+        
+        int64_t current_offset = RARRAY_LEN(result);
+        for (int i = 1; i < r->lractor_exec_info.total_lractors; ++i) {
+            inject_weak_up_lractor_sync_result_polling_c(i,
+                                                    &(rs[i]->lractor_exec_info.notify.offset_begin),
+                                                    current_offset);
+            // inject_weak_up_lractor_sync_result_c(i,
+            //                                         &(rs[i]->lractor_exec_info.notify.offset_begin),
+            //                                         current_offset);
+            current_offset += RARRAY_LEN(rs[i]->lractor_exec_info.result);
+        }
+    }
+    #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_RUN_DURATION)
+    thread_timer_end_rid_c(r->lractor_exec_info.lractor_id);
+    #endif
+    //VM_ASSERT(RB_TYPE_P(result, T_ARRAY));
+    VALUE offset_begin = r->lractor_exec_info.notify.offset_begin;
+    int64_t len = RARRAY_LEN(result);
+    int64_t offset_end = offset_begin + len;
+    // int64_t output_len = RARRAY_LEN(output_ary);
+    //printf("rid:%ld start to copy outlen:%ld end:%ld\n", r->lractor_exec_info.lractor_id, output_len, offset_end);
+    // TO-DO len increase
+    // if (offset_end > output_len)
+    // {
+    //     while (true)
+    //     {
+    //         if (inject_lractors_get_finished_job_counter_c() >= r->lractor_exec_info.lractor_id)
+    //         {
+    //             break;
+    //         }
+    //     }
+    //     if (!inject_lractor_lractor_bad_result_c())
+    //     {
+    //         /* MAYBE UNSAFE!!!!!! */
+    //         RB_FL_SET(output_ary, FL_RACTOR_LOCAL);
+    //         output_len = offset_end * 2;
+    //         //rb_ary_reverse(output_ary, output_len);
+    //         rb_ary_resize(output_ary, output_len);
+    //         RB_FL_UNSET(output_ary, FL_RACTOR_LOCAL);
+    //     }
+    // }
+    //printf("rid:%ld next ptr:%p\n", r->lractor_exec_info.lractor_id, r->lractor_exec_info.notify.next_offset_begin);
+    // if (r->lractor_exec_info.notify.next_offset_begin != NULL) {
+    //     //printf("rid:%ld find next can be notified\n", r->lractor_exec_info.lractor_id);
+    //     // inject_weak_up_lractor_sync_result_c(r->lractor_exec_info.lractor_id + 1,
+    //     //                                         r->lractor_exec_info.notify.next_offset_begin,
+    //     //                                         offset_end);
+    //     inject_weak_up_lractor_sync_result_polling_c(r->lractor_exec_info.lractor_id + 1,
+    //                                             r->lractor_exec_info.notify.next_offset_begin,
+    //                                             offset_end);
+    // }
+    if (offset_end != -1){
+        VALUE *ptr_to_flat_array_data;
+        RARRAY_PTR_USE(output_ary, ptr,
+            {
+                ptr_to_flat_array_data = ptr;
+            }
+        );
+        #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_RESULT)
+         thread_time_stamp_record_point_c("memcpy_start");
+         //thread_inc_name_point_c("thread_sync_lractor_array_result_enter","worker_1_barrier", "worker_1_barrier");
+        #endif
+        RARRAY_PTR_USE(result, ptr,
+            {
+                memcpy(ptr_to_flat_array_data + offset_begin, ptr, len * sizeof(ptr));
+            }
+        );
+        #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_RESULT)
+         thread_time_stamp_record_point_c("memcpy_end");
+         thread_inc_name_point_c("memcpy_start","memcpy_end", "memcpy_local");
+        #endif
+        return offset_end;
+    }
+    return -1;
+}
+
+static int
+thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)
+{
+    //printf("thread_start_func_2_lractor\n");
+    STACK_GROW_DIR_DETECTION;
+    enum ruby_tag_type state;
+    VALUE errinfo = Qnil;
+    size_t size = th->vm->default_params.thread_vm_stack_size / sizeof(VALUE);
+    rb_thread_t *ractor_main_th = th->ractor->threads.main;
+    VALUE * vm_stack = NULL;
+
+    VM_ASSERT(th != th->vm->ractor.main_thread);
+    RUBY_DEBUG_LOG("th:%u", rb_th_serial(th));
+
+    // setup native thread
+    thread_sched_to_running(TH_SCHED(th), th);
+    ruby_thread_set_native(th);
+
+    RUBY_DEBUG_LOG("got lock. th:%u", rb_th_serial(th));
+
+    // setup ractor
+    //rb_ractor_t *rr = th->ractor;
+    if (rb_ractor_status_p(th->ractor, ractor_blocking)) {
+        //printf("ractor_blocking %d\n", rr->direct_ractor_utility.lractor_id);
+        RB_VM_LOCK();
+        {
+            //printf("ractor_blocking cs %d\n", rr->direct_ractor_utility.lractor_id);
+            rb_vm_ractor_blocking_cnt_dec(th->vm, th->ractor, __FILE__, __LINE__);
+            //printf("ractor_blocking dec %d\n", rr->direct_ractor_utility.lractor_id);
+            rb_ractor_t *r = th->ractor;
+            r->r_stdin = rb_io_prep_stdin();
+            //printf("ractor_blocking stdin %d\n", rr->direct_ractor_utility.lractor_id);
+            r->r_stdout = rb_io_prep_stdout();
+            //printf("ractor_blocking out %d\n", rr->direct_ractor_utility.lractor_id);
+            r->r_stderr = rb_io_prep_stderr();
+            //printf("ractor_blocking err %d\n", rr->direct_ractor_utility.lractor_id);
+            //printf("ractor_blocking cs end%d\n", rr->direct_ractor_utility.lractor_id);
+        }
+        RB_VM_UNLOCK();
+         //printf("ractor_blocking out %d\n", rr->direct_ractor_utility.lractor_id);
+    }
+    // This assertion is not passed on win32 env. Check it later.
+    // VM_ASSERT((size * sizeof(VALUE)) <= th->ec->machine.stack_maxsize);
+
+    // setup VM and machine stack
+    vm_stack = alloca(size * sizeof(VALUE));
+    VM_ASSERT(vm_stack);
+
+    rb_ec_initialize_vm_stack(th->ec, vm_stack, size);
+    th->ec->machine.stack_start = STACK_DIR_UPPER(vm_stack + size, vm_stack);
+    th->ec->machine.stack_maxsize -= size * sizeof(VALUE);
+
+    VM_ASSERT(UNDEF_P(th->value));
+    EC_PUSH_TAG(th->ec);
+    th->ractor->direct_ractor_utility.lractor_status = lractor_waitting_job;
+    while (true){
+    rb_ractor_t *r = th->ractor;
+    //printf("lractor loop\n");
+    //printf("before wait %d %d\n", r->direct_ractor_utility.lractor_id, r->direct_ractor_utility.data_not_received);
+    //ractor_wait_lractor(th->ec, th->ractor);
+    inject_lractor_wait_for_work_c(0, &(r->direct_ractor_utility.data_not_received));
+    //inject_lractor_wait_for_work_polling_c(0, &(r->direct_ractor_utility.data_not_received));
+    // inject_lractor_wait_for_work_chain_c(r->lractor_exec_info.lractor_id, 0, &(r->direct_ractor_utility.data_not_received));
+    // if (r->lractor_exec_info.lractor_id <  r->lractor_exec_info.total_lractors - 1)
+    // {
+    //     inject_wake_up_all_lractor_for_work_chain_c(r->lractor_exec_info.lractor_id + 1, 0);
+    // }
+    //printf("last waked status:%x lrid:%d\n", r->sync.wait.last_wakeup_status,  r->direct_ractor_utility.lractor_id);
+    state = EC_EXEC_TAG();
+    if (state  == TAG_FATAL 
+        || r->sync.wait.last_wakeup_status == wakeup_by_interrupt
+        || inject_lractor_clean_up_p()) {
+        //printf("TAG_FATAL before loop %d %d\n", state, inject_lractor_clean_up_p());
+         //if (th->invoke_type == thread_invoke_type_ractor_proc) {
+            //rb_ractor_atexit(th->ec, Qnil);
+            break;
+        //}
+    }
+    // Ensure that we are not joinable.
+    // Lractor wait, content prepare
+    //th->ractor->direct_ractor_utility.waitting_job = true;
+    // if (th->ractor->direct_ractor_utility.lractor_status != lractor_has_exception)
+    // {
+    //     th->ractor->direct_ractor_utility.lractor_status = lractor_waitting_job;
+    // }
+
+    //if ((state = EC_EXEC_TAG()) == TAG_NONE && r->sync.wait.last_wakeup_status == wakeup_by_lractor_prepare) {
+    if ((state = EC_EXEC_TAG()) == TAG_NONE && inject_lractor_data_ready_p()) {
+        #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_RUN_DURATION)
+            thread_timer_begin_rid_c(r->lractor_exec_info.lractor_id);
+        #endif
+         r->direct_ractor_utility.data_not_received = false;
+         //printf("start to run %d\n", r->direct_ractor_utility.lractor_id);
+         th->ractor->direct_ractor_utility.lractor_status = lractor_running;
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_CALC) || \
+             (INJECT_CURRENT_SATITISC == INJECT_SATITISC_CALC_FLAG_CLEAR) || \
+             (INJECT_CURRENT_SATITISC == INJECT_SATITISC_JOB) || \
+             (INJECT_CURRENT_SATITISC == INJECT_SATITISC_LRACTOR_TIME)
+         thread_time_stamp_record_point_c("thread_do_start_enter");
+         #endif
+         //thread_timer_begin_name_c("lractor_job");
+         //thread_timer_begin_c();
+         //thread_timer_begin_rid_c(r->lractor_exec_info.lractor_id);
+         SAVE_ROOT_JMPBUF(th, thread_do_start(th));
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_CALC)
+         thread_time_stamp_record_point_c("thread_do_start_end");
+         thread_inc_name_point_c("thread_do_start_enter","thread_do_start_end", "thread_do_start");
+         #endif
+         VALUE result = th->value;
+         //printf("lractor flag_clear: %ld lrid:%d\n", th->value, r->direct_ractor_utility.lractor_id);
+         th->ractor->lractor_exec_info.result = rb_lractor_flag_clear(result);
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_CALC_FLAG_CLEAR)
+         thread_time_stamp_record_point_c("flag_clear_end");
+         thread_inc_name_point_c("thread_do_start_enter","flag_clear_end", "calc_flag_clear");
+         #endif
+         //printf("lractor result: %ld lrid:%d\n", th->value, r->direct_ractor_utility.lractor_id);
+         //thread_time_stamp_record_point_c("result_sync_enter");
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_LRACTOR_SYNC)
+         thread_time_stamp_record_point_c("result_sync_enter");
+         #endif
+          #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_RUN_DURATION)
+            thread_timer_end_rid_c(r->lractor_exec_info.lractor_id);
+        #endif
+         int64_t copied_len = thread_sync_lractor_array_result(r);
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_LRACTOR_SYNC) || \
+             (INJECT_CURRENT_SATITISC == INJECT_SATITISC_JOB)
+         thread_time_stamp_record_point_c("result_sync_end");
+         #endif
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_LRACTOR_SYNC)
+         thread_inc_name_point_c("result_sync_enter","result_sync_end", "result_sync");
+         #endif
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_JOB)
+         thread_inc_name_point_c("thread_do_start_enter","result_sync_end", "self_job");
+         #endif
+         //thread_inc_name_point_c("result_sync_enter","result_sync_end", "result_sync");
+         th->ractor->direct_ractor_utility.lractor_status = lractor_job_finished;
+         //printf("lractor result has sync: %ld lrid:%d\n", th->value, r->direct_ractor_utility.lractor_id);
+         if (r->lractor_exec_info.lractor_id == r->lractor_exec_info.total_lractors - 1)
+         {
+            // while (true)
+            // {
+            //     if (inject_lractors_get_finished_job_counter_c() == r->lractor_exec_info.total_lractors - 1)
+            //     {
+            //         break;
+            //     }
+            // }
+            r->lractor_exec_info.final_len = copied_len;
+            //inject_wake_up_main_c(0);
+         }
+         inject_lractors_finished_job_counter_inc_c();
+         //thread_time_stamp_record_point_c("worker_finish");
+         //thread_inc_name_point_c("thread_do_start_enter","worker_finish", "worker_time");
+         //printf("try wake up main\n");
+         inject_wake_up_main_c(0);
+         //thread_timer_end_rid_c(r->lractor_exec_info.lractor_id);
+         //thread_timer_end_name_c("lractor_job");
+         //thread_timer_end_c();
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_LRACTOR_TIME)
+         thread_time_stamp_record_point_c("worker_finish");
+         thread_inc_name_point_c("thread_do_start_enter","worker_finish", "worker_time");
+         #endif
+    }
+    else {
+        errinfo = th->ec->errinfo;
+
+        VALUE exc = rb_vm_make_jump_tag_but_local_jump(state, Qundef);
+        if (!NIL_P(exc)) errinfo = exc;
+
+        if (state == TAG_FATAL) {   
+            //printf("TAG_FATAL in loop\n");
+            rb_ractor_t *r = th->ractor;
+            if (r != NULL && r->direct_ractor_utility.is_ractor_direct)
+            {
+                //r->direct_ractor_utility.has_exception = true;
+                r->direct_ractor_utility.lractor_status = lractor_has_exception;
+                //errinfo = Qnil;
+                //inject_wake_up_main_c(0);
+                r->direct_ractor_utility.is_end = true;
+                //printf("fatal 1\n");
+            }
+            //else 
+            //{ 
+                //if (th->invoke_type == thread_invoke_type_ractor_proc) {
+                    rb_ractor_atexit(th->ec, Qnil);
+                    break;
+                //}
+            //}
+            /* fatal error within this thread, need to stop whole script */
+        }
+        else if (rb_obj_is_kind_of(errinfo, rb_eSystemExit)) {
+            /* exit on main_thread. */
+        }
+        else {
+            rb_ractor_t *r = th->ractor;
+            //if (r != NULL && r->direct_ractor_utility.is_ractor_direct)
+            //{
+                //printf("lractor excep on lrid:%d\n", r->direct_ractor_utility.lractor_id);
+                r->direct_ractor_utility.lractor_status = lractor_has_exception;
+                errinfo = Qnil;
+                inject_lractors_finished_job_counter_inc_c();
+                inject_set_lractorlractor_bad_result_c(true);
+                if (r->lractor_exec_info.notify.next_offset_begin != NULL) {
+                    //printf("rid:%ld find next can be notified\n", r->lractor_exec_info.lractor_id);
+                    inject_weak_up_lractor_sync_result_polling_c(r->lractor_exec_info.lractor_id + 1,
+                                                            r->lractor_exec_info.notify.next_offset_begin,
+                                                            -1);
+                }
+                inject_wake_up_main_c(0);
+                //printf("fatal 2 %d\n",r->direct_ractor_utility.is_ractor_direct );
+                
+            //}
+            //else {
+                // if (th->report_on_exception) {
+                //     VALUE mesg = rb_thread_to_s(th->self);
+                //     rb_str_cat_cstr(mesg, " terminated with exception (report_on_exception is true):\n");
+                //     rb_write_error_str(mesg);
+                //     rb_ec_error_print(th->ec, errinfo);
+                // }
+
+                // if (th->invoke_type == thread_invoke_type_ractor_proc) {
+                //     rb_ractor_atexit_exception(th->ec);
+                // }
+
+                if (th->vm->thread_abort_on_exception ||
+                    th->abort_on_exception || RTEST(ruby_debug)) {
+                    /* exit on main_thread */
+                }
+                else {
+                    errinfo = Qnil;
+                }
+            //}
+        }
+        th->value = Qnil;
+    }
+
+
+
+    }
+
+    //printf("lractor loop end\n");
+   VM_ASSERT(!UNDEF_P(th->value));
+    // The thread is effectively finished and can be joined.
+    rb_threadptr_join_list_wakeup(th);
+    rb_threadptr_unlock_all_locking_mutexes(th);
+    //printf("%s %d\n",__FILE__, __LINE__);
+    // if (th->invoke_type == thread_invoke_type_ractor_proc ||
+    //     th->invoke_type == thread_invoke_type_lractor) {
+    //     rb_thread_terminate_all(th);
+    //     printf("%s %d\n",__FILE__, __LINE__);
+    //     rb_ractor_teardown(th->ec);
+    // }
+
+    th->status = THREAD_KILLED;
+    RUBY_DEBUG_LOG("killed th:%u", rb_th_serial(th));
+    //printf("%s %d\n",__FILE__, __LINE__);
+    if (th->vm->ractor.main_thread == th) {
+        ruby_stop(0);
+    }
+    //printf("%s %d\n",__FILE__, __LINE__);
+    if (RB_TYPE_P(errinfo, T_OBJECT)) {
+        /* treat with normal error object */
+        rb_threadptr_raise(ractor_main_th, 1, &errinfo);
+    }
+    EC_POP_TAG();
+    //printf("%s %d\n",__FILE__, __LINE__);
+    rb_ec_clear_current_thread_trace_func(th->ec);
+
+    /* locking_mutex must be Qfalse */
+    if (th->locking_mutex != Qfalse) {
+        rb_bug("thread_start_func_2: locking_mutex must not be set (%p:%"PRIxVALUE")",
+               (void *)th, th->locking_mutex);
+    }
+    //printf("%s %d\n",__FILE__, __LINE__);
+    if (ractor_main_th->status == THREAD_KILLED &&
+        th->ractor->threads.cnt <= 2 /* main thread and this thread */) {
+        /* I'm last thread. wake up main thread from rb_thread_terminate_all */
+        //printf("main killed\n");
+        rb_threadptr_interrupt(ractor_main_th);
+    }
+    //printf("%s %d\n",__FILE__, __LINE__);
+    rb_check_deadlock(th->ractor);
+    //printf("%s %d\n",__FILE__, __LINE__);
+    rb_fiber_close(th->ec->fiber_ptr);
+    //printf("%s %d\n",__FILE__, __LINE__);
+    thread_cleanup_func(th, FALSE);
+    VM_ASSERT(th->ec->vm_stack == NULL);
+
+    //printf("%s %d\n",__FILE__, __LINE__);
+    if (th->invoke_type == thread_invoke_type_ractor_proc ||
+        th->invoke_type == thread_invoke_type_lractor) {
+        // after rb_ractor_living_threads_remove()
+        // GC will happen anytime and this ractor can be collected (and destroy GVL).
+        // So gvl_release() should be before it.
+        thread_sched_to_dead(TH_SCHED(th), th);
+        rb_ractor_living_threads_remove(th->ractor, th);
+    }
+    else {
+        rb_ractor_living_threads_remove(th->ractor, th);
+        thread_sched_to_dead(TH_SCHED(th), th);
+    }
+    rb_ractor_t *r = th->ractor;
+    if (r != NULL)
+    {
+        r->direct_ractor_utility.is_end = true;
+    }
+    //printf("lractor thread function\n");
+    return 0;
+}
+
+#endif
+
 struct thread_create_params {
     enum thread_invoke_type type;
 
@@ -841,7 +1364,18 @@ thread_create_core(VALUE thval, struct thread_create_params *params)
         th->invoke_arg.proc.kw_splat = rb_keyword_given_p();
         rb_ractor_send_parameters(ec, params->g, params->args);
         break;
-
+#ifdef LRACTOR_ENABLE
+    case thread_invoke_type_lractor:
+        th->invoke_type = thread_invoke_type_lractor;
+        th->ractor = params->g;
+        th->ractor->threads.main = th;
+        //th->invoke_arg.proc.proc = rb_proc_isolate_bang(params->proc);
+        th->invoke_arg.proc.proc = Qnil;
+        th->invoke_arg.proc.args = params->args;
+        th->invoke_arg.proc.kw_splat = rb_keyword_given_p();
+        //rb_ractor_send_parameters(ec, params->g, params->args);
+        break;
+#endif
       case thread_invoke_type_func:
         th->invoke_type = thread_invoke_type_func;
         th->invoke_arg.func.func = params->fn;
@@ -1002,6 +1536,19 @@ rb_thread_create_ractor(rb_ractor_t *g, VALUE args, VALUE proc)
     return thread_create_core(rb_thread_alloc(rb_cThread), &params);
 }
 
+#ifdef LRACTOR_ENABLE
+VALUE
+rb_thread_create_lractor(rb_ractor_t *g, VALUE args, VALUE proc)
+{
+    struct thread_create_params params = {
+        .type = thread_invoke_type_lractor,
+        .g = g,
+        .args = args,
+        .proc = proc,
+    };
+    return thread_create_core(rb_thread_alloc(rb_cThread), &params);
+}
+#endif
 
 struct join_arg {
     struct rb_waiting_list *waiter;

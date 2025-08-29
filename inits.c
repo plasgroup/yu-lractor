@@ -12,6 +12,7 @@
 #include "internal/inits.h"
 #include "ruby.h"
 #include "builtin.h"
+#include "inject.h"
 static void Init_builtin_prelude(void);
 #include "prelude.rbinc"
 
@@ -20,6 +21,9 @@ static void Init_builtin_prelude(void);
 void
 rb_call_inits(void)
 {
+#ifdef LRACTOR_ENABLE
+    enable_builtin_method_defined_flag();
+#endif
     CALL(default_shapes);
     CALL(Thread_Mutex);
 #if USE_TRANSIENT_HEAP
@@ -83,11 +87,19 @@ rb_call_inits(void)
 
     // enable builtin loading
     CALL(builtin);
+#ifdef LRACTOR_ENABLE
+    CALL(LRactor);
+    disable_builtin_method_defined_flag();
+#endif
 }
 
 void
 rb_call_builtin_inits(void)
 {
+#ifdef LRACTOR_ENABLE
+    enable_builtin_method_defined_flag();
+#endif
+
 #define BUILTIN(n) CALL(builtin_##n)
     BUILTIN(gc);
     BUILTIN(ractor);
@@ -111,5 +123,9 @@ rb_call_builtin_inits(void)
     BUILTIN(rjit);
 #endif
     Init_builtin_prelude();
+#ifdef LRACTOR_ENABLE
+    BUILTIN(inject_c);
+    disable_builtin_method_defined_flag();
+#endif
 }
 #undef CALL

@@ -4,6 +4,11 @@
 #include "vm_core.h"
 #include "id_table.h"
 #include "vm_debug.h"
+#include "inject.h"
+
+#ifdef LRACTOR_ENABLE
+VALUE  rb_lractor_flag_clear(VALUE obj);
+#endif //LRACTOR_ENABLE
 
 #ifndef RACTOR_CHECK_MODE
 #define RACTOR_CHECK_MODE (VM_CHECK_MODE || RUBY_DEBUG) && (SIZEOF_UINT64_T == SIZEOF_VALUE)
@@ -79,6 +84,39 @@ struct rb_ractor_queue {
     unsigned int reserved_cnt;
 };
 
+#ifdef LRACTOR_ENABLE
+enum rb_ractor_wait_status {
+    wait_none      = 0x00,
+    wait_receiving = 0x01,
+    wait_taking    = 0x02,
+    wait_yielding  = 0x04,
+    wait_moving    = 0x08,
+    wait_lractor   = 0x10,
+};
+
+enum rb_ractor_wakeup_status {
+    wakeup_none,
+    wakeup_by_send,
+    wakeup_by_yield,
+    wakeup_by_take,
+    wakeup_by_close,
+    wakeup_by_interrupt,
+    wakeup_by_retry,
+    wakeup_by_lractor_prepare,
+};
+enum lractor_status{
+    lractor_reseved,
+    lractor_has_exception,
+    lractor_waitting_job,
+    lractor_running,
+    lractor_job_finished,
+    lractor_ended
+};
+
+rb_ractor_t* RACTOR_PTR_PUB(VALUE self);
+VALUE rb_thread_create_lractor(rb_ractor_t *g, VALUE args, VALUE proc); // defined in thread.c
+VALUE ractor_create_from_iseq_proc(rb_execution_context_t *ec, VALUE proc);
+#else
 enum rb_ractor_wait_status {
     wait_none      = 0x00,
     wait_receiving = 0x01,
@@ -96,7 +134,7 @@ enum rb_ractor_wakeup_status {
     wakeup_by_interrupt,
     wakeup_by_retry,
 };
-
+#endif //LRACTOR_ENABLE
 struct rb_ractor_sync {
     // ractor lock
     rb_nativethread_lock_t lock;
@@ -120,6 +158,9 @@ struct rb_ractor_sync {
     struct ractor_wait {
         enum rb_ractor_wait_status status;
         enum rb_ractor_wakeup_status wakeup_status;
+        #ifdef LRACTOR_ENABLE
+        enum rb_ractor_wakeup_status last_wakeup_status;
+        #endif
     } wait;
 };
 
@@ -190,6 +231,31 @@ struct rb_ractor_struct {
         void *data;
         void (*mark_func)(VALUE v, void *data);
     } *mfd;
+    #ifdef LRACTOR_ENABLE
+    struct {
+        int lractor_id;
+        bool is_ractor_direct;
+        bool has_exception;
+        bool is_end;
+        bool waitting_job;
+        bool data_not_received;
+        enum lractor_status lractor_status;
+    } direct_ractor_utility;
+    struct {
+        VALUE proc;
+        VALUE args;
+        VALUE result;
+        int64_t lractor_id;
+        int64_t total_lractors;
+        int64_t final_len;
+        VALUE output_array;
+        struct{
+            //int64_t padding[6];
+            int64_t  offset_begin;
+            int64_t* next_offset_begin;
+        } notify;
+    } lractor_exec_info;
+    #endif
 }; // rb_ractor_t is defined in vm_core.h
 
 

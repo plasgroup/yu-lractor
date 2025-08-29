@@ -17,6 +17,7 @@
 #include "internal/stdbool.h"        /* bool is here */
 #include "internal/value.h"          /* VALUE is here */
 
+
 /** Type that defines a ractor-local storage. */
 struct rb_ractor_local_storage_type {
 
@@ -260,5 +261,6 @@ rb_ractor_shareable_p(VALUE obj)
         return rb_ractor_shareable_p_continue(obj);
     }
 }
+
 
 #endif /* RUBY_RACTOR_H */

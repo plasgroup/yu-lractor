@@ -1090,6 +1090,15 @@ thread_start_func_1(void *th_ptr)
         RB_INTERNAL_THREAD_HOOK(RUBY_INTERNAL_THREAD_EVENT_STARTED);
 
         /* run */
+#ifdef LRACTOR_ENABLE
+        rb_ractor_t *r = th->ractor;
+        if (r != NULL && r->direct_ractor_utility.is_ractor_direct)
+        {
+            thread_start_func_2_lractor(th, th->ec->machine.stack_start);
+            //printf("ret from thread_start_func_2_lractor\n");
+        }
+        else
+#endif
 #if defined USE_NATIVE_THREAD_INIT
         thread_start_func_2(th, th->ec->machine.stack_start);
 #else

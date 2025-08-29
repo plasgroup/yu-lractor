@@ -39,6 +39,10 @@
 #include "ruby/assert.h"
 #include "ruby/defines.h"
 
+//#if USING_OBJECT_64_FLAG
+#define USING_64BIT_FLAG 1
+//#endif
+
 /** @cond INTERNAL_MACRO */
 #if RBIMPL_HAS_EXTENSION(enumerator_attributes)
 # define RBIMPL_HAVE_ENUM_ATTRIBUTE 1
@@ -88,7 +92,16 @@
 #define FL_USER16       RBIMPL_CAST((VALUE)RUBY_FL_USER16)               /**< @old{RUBY_FL_USER16} */
 #define FL_USER17       RBIMPL_CAST((VALUE)RUBY_FL_USER17)               /**< @old{RUBY_FL_USER17} */
 #define FL_USER18       RBIMPL_CAST((VALUE)RUBY_FL_USER18)               /**< @old{RUBY_FL_USER18} */
+#ifndef USING_64BIT_FLAG
 #define FL_USER19       RBIMPL_CAST((VALUE)(unsigned int)RUBY_FL_USER19) /**< @old{RUBY_FL_USER19} */
+#else
+#define FL_USER19       RBIMPL_CAST((VALUE)RUBY_FL_USER19)
+#define FL_USER20       RBIMPL_CAST((VALUE)RUBY_FL_USER20)
+#define FL_USER21       RBIMPL_CAST((VALUE)RUBY_FL_USER21)
+#define FL_RACTOR_LOCAL FL_USER19
+#endif
+
+//#define FL_64_USER20    
 
 #define ELTS_SHARED          RUBY_ELTS_SHARED     /**< @old{RUBY_ELTS_SHARED} */
 #define RB_OBJ_FREEZE        rb_obj_freeze_inline /**< @alias{rb_obj_freeze_inline} */
@@ -120,6 +133,13 @@
 #define RB_OBJ_TAINT_RAW     RB_OBJ_TAINT_RAW
 #define RB_OBJ_UNTRUST       RB_OBJ_TAINT
 #define RB_OBJ_UNTRUSTED     RB_OBJ_TAINTED
+
+#ifdef USING_64BIT_FLAG
+#define RB_OBJ_RLOCAL        RB_OBJ_RLOCAL
+#define RB_OBJ_RLOCAL_TEST   RB_OBJ_RLOCAL_TEST
+#endif
+
+//#define RB_OBJ_RLOCAL        
 /** @endcond */
 
 /**
@@ -153,6 +173,8 @@
 #define OBJ_TAINT_RAW   RB_OBJ_TAINT_RAW   /**< @old{RB_OBJ_TAINT_RAW} */
 #define OBJ_UNTRUST     RB_OBJ_UNTRUST     /**< @old{RB_OBJ_TAINT} */
 #define OBJ_UNTRUSTED   RB_OBJ_UNTRUSTED   /**< @old{RB_OBJ_TAINTED} */
+#define OBJ_RLOCAL        RB_OBJ_RLOCAL
+#define OBJ_RLOCAL_TEST   RB_OBJ_RLOCAL_TEST
 /** @} */
 
 /**
@@ -355,6 +377,7 @@ ruby_fl_type {
      */
     RUBY_FL_FREEZE       = (1<<11),
 
+#ifndef USING_64BIT_FLAG
 /** (@shyouhei doesn't know how to excude this macro from doxygen). */
 #define RBIMPL_FL_USER_N(n) RUBY_FL_USER##n = (1<<(RUBY_FL_USHIFT+n))
     RBIMPL_FL_USER_N(0),  /**< User-defined flag. */
@@ -383,6 +406,32 @@ ruby_fl_type {
 #endif
 #undef RBIMPL_FL_USER_N
 #undef RBIMPL_WIDER_ENUM
+#else
+#define RBIMPL_FL_USER_N(n) RUBY_FL_USER##n = (1ull<<(RUBY_FL_USHIFT+n))
+    RBIMPL_FL_USER_N(0),  /**< User-defined flag. */
+    RBIMPL_FL_USER_N(1),  /**< User-defined flag. */
+    RBIMPL_FL_USER_N(2),  /**< User-defined flag. */
+    RBIMPL_FL_USER_N(3),  /**< User-defined flag. */
+    RBIMPL_FL_USER_N(4),  /**< User-defined flag. */
+    RBIMPL_FL_USER_N(5),  /**< User-defined flag. */
+    RBIMPL_FL_USER_N(6),  /**< User-defined flag. */
+    RBIMPL_FL_USER_N(7),  /**< User-defined flag. */
+    RBIMPL_FL_USER_N(8),  /**< User-defined flag. */
+    RBIMPL_FL_USER_N(9),  /**< User-defined flag. */
+    RBIMPL_FL_USER_N(10), /**< User-defined flag. */
+    RBIMPL_FL_USER_N(11), /**< User-defined flag. */
+    RBIMPL_FL_USER_N(12), /**< User-defined flag. */
+    RBIMPL_FL_USER_N(13), /**< User-defined flag. */
+    RBIMPL_FL_USER_N(14), /**< User-defined flag. */
+    RBIMPL_FL_USER_N(15), /**< User-defined flag. */
+    RBIMPL_FL_USER_N(16), /**< User-defined flag. */
+    RBIMPL_FL_USER_N(17), /**< User-defined flag. */
+    RBIMPL_FL_USER_N(18), /**< User-defined flag. */
+    RBIMPL_FL_USER_N(19), /**< User-defined flag. */
+    RBIMPL_FL_USER_N(20), /**< User-defined flag. */
+    RBIMPL_FL_USER_N(21), /**< User-defined flag. */
+    RBIMPL_FL_USER_N(22), /**< User-defined flag. */
+#endif
 
     /**
      * This flag  has something to  do with  data structures.  Over  time, ruby
@@ -954,4 +1003,18 @@ RUBY_SYMBOL_EXPORT_BEGIN
 void rb_obj_freeze_inline(VALUE obj);
 RUBY_SYMBOL_EXPORT_END
 
+#ifdef USING_64BIT_FLAG
+static inline void 
+RB_OBJ_RLOCAL(VALUE obj)
+{
+    RB_FL_SET_RAW(obj, FL_RACTOR_LOCAL);
+}
+
+static inline bool 
+RB_OBJ_RLOCAL_TEST(VALUE obj)
+{
+    return RB_FL_TEST(obj, FL_RACTOR_LOCAL);
+}
+
+#endif
 #endif /* RBIMPL_FL_TYPE_H */

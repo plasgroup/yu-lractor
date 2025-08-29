@@ -45,6 +45,10 @@
 
 #include "builtin.h"
 
+#ifdef LRACTOR_ENABLE
+#include "ractor_core.h"
+#endif
+
 /*!
  * \addtogroup exception
  * \{
@@ -1111,6 +1115,10 @@ VALUE rb_eLoadError;
 VALUE rb_eSystemCallError;
 VALUE rb_mErrno;
 static VALUE rb_eNOERROR;
+
+#ifdef LRACTOR_ENABLE
+VALUE rb_lRactorModifyError;
+#endif
 
 ID ruby_static_id_cause;
 #define id_cause ruby_static_id_cause
@@ -3163,6 +3171,10 @@ Init_Exception(void)
     st_add_direct(warning_categories.enum2id, RB_WARN_CATEGORY_NONE, 0);
     st_add_direct(warning_categories.enum2id, RB_WARN_CATEGORY_DEPRECATED, id_deprecated);
     st_add_direct(warning_categories.enum2id, RB_WARN_CATEGORY_EXPERIMENTAL, id_experimental);
+
+    #ifdef LRACTOR_ENABLE
+    rb_lRactorModifyError = rb_define_class("LRactorModifyError", rb_eException);
+    #endif
 }
 
 void
@@ -3567,6 +3579,33 @@ rb_check_copyable(VALUE obj, VALUE orig)
     rb_check_frozen_internal(obj);
     if (!FL_ABLE(orig)) return;
 }
+
+
+#ifdef LRACTOR_ENABLE
+bool
+rb_check_lractor_modify_gobal(VALUE obj)
+{
+    // printf("modify global %p %d %d %d\n", 
+    //             obj, 
+    //             RB_TYPE_P(obj, T_ARRAY), 
+    //             GET_RACTOR()->direct_ractor_utility.is_ractor_direct, 
+    //             (!RB_OBJ_RLOCAL_TEST(obj)));
+    if ( GET_RACTOR()->direct_ractor_utility.is_ractor_direct && 
+        (!RB_OBJ_RLOCAL_TEST(obj))){
+        // printf("lractor:%d  LOCAL_TEST:%d\n", GET_RACTOR()->direct_ractor_utility.is_ractor_direct,
+        //                                    RB_OBJ_RLOCAL_TEST(obj)
+        //                                    );
+        return true;
+    }
+    return false;
+}
+
+void rb_error_lractor_modify_obj() 
+{
+    //printf("checked modified\n");
+    rb_raise(rb_lRactorModifyError, "LRactor modify on shared object");
+}
+#endif
 
 void
 Init_syserr(void)

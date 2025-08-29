@@ -251,6 +251,38 @@ RBIMPL_SYMBOL_EXPORT_END()
         } \
     } while (0)
 
+
+#ifdef LRACTOR_ENABLE
+bool rb_check_lractor_modify_gobal(VALUE obj);
+void rb_error_lractor_modify_obj();
+
+static inline void
+rb_check_frozen_inline(VALUE obj)
+{
+    if (RB_UNLIKELY(RB_OBJ_FROZEN(obj))) {
+        rb_error_frozen_object(obj);
+    }
+   //printf("modify_check %p %d\n", obj, RB_TYPE_P(obj, T_ARRAY));
+    if (RB_UNLIKELY(rb_check_lractor_modify_gobal(obj))) {
+        rb_error_lractor_modify_obj();
+    }
+    //printf("modify_checked\n");
+}
+
+static inline void
+rb_check_lractor_modify_inline(VALUE obj)
+{
+    if (RB_UNLIKELY(rb_check_lractor_modify_gobal(obj))) {
+        rb_error_lractor_modify_obj();
+    }
+}
+
+/** @alias{rb_check_frozen} */
+#define rb_check_frozen rb_check_frozen_inline
+#define rb_check_lractor_modify rb_check_lractor_modify_inline
+
+#else
+
 /** @alias{rb_check_frozen} */
 static inline void
 rb_check_frozen_inline(VALUE obj)
@@ -262,6 +294,7 @@ rb_check_frozen_inline(VALUE obj)
 
 /** @alias{rb_check_frozen} */
 #define rb_check_frozen rb_check_frozen_inline
+#endif
 
 /**
  * Ensures that the  passed integer is in  the passed range.  When  you can use

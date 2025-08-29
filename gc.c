@@ -2377,23 +2377,29 @@ heap_increment(rb_objspace_t *objspace, rb_size_pool_t *size_pool, rb_heap_t *he
 static void
 gc_continue(rb_objspace_t *objspace, rb_size_pool_t *size_pool, rb_heap_t *heap)
 {
-    unsigned int lock_lev;
-    gc_enter(objspace, gc_enter_event_continue, &lock_lev);
+#ifdef LRACTOR_ENABLE
+    if (dont_gc_val() == FALSE) {
+#endif
+        unsigned int lock_lev;
+        gc_enter(objspace, gc_enter_event_continue, &lock_lev);
 
-    /* Continue marking if in incremental marking. */
-    if (heap->free_pages == NULL && is_incremental_marking(objspace)) {
-        if (gc_marks_continue(objspace, size_pool, heap)) {
-            gc_sweep(objspace);
+        /* Continue marking if in incremental marking. */
+        if (heap->free_pages == NULL && is_incremental_marking(objspace)) {
+            if (gc_marks_continue(objspace, size_pool, heap)) {
+                gc_sweep(objspace);
+            }
         }
-    }
 
-    /* Continue sweeping if in lazy sweeping or the previous incremental
-     * marking finished and did not yield a free page. */
-    if (heap->free_pages == NULL && is_lazy_sweeping(objspace)) {
-        gc_sweep_continue(objspace, size_pool, heap);
-    }
+        /* Continue sweeping if in lazy sweeping or the previous incremental
+        * marking finished and did not yield a free page. */
+        if (heap->free_pages == NULL && is_lazy_sweeping(objspace)) {
+            gc_sweep_continue(objspace, size_pool, heap);
+        }
 
-    gc_exit(objspace, gc_enter_event_continue, &lock_lev);
+        gc_exit(objspace, gc_enter_event_continue, &lock_lev);
+#ifdef LRACTOR_ENABLE
+     }
+#endif
 }
 
 static void
@@ -2509,6 +2515,14 @@ gc_event_hook_body(rb_execution_context_t *ec, rb_objspace_t *objspace, const rb
 static inline VALUE
 newobj_init(VALUE klass, VALUE flags, int wb_protected, rb_objspace_t *objspace, VALUE obj)
 {
+#ifdef LRACTOR_ENABLE
+#if USING_64BIT_FLAG
+    if (GET_RACTOR()->direct_ractor_utility.is_ractor_direct) {
+        flags = flags | FL_RACTOR_LOCAL;
+        //printf("%p init flag:%lu\n",GET_RACTOR() ,flags);
+    }
+#endif
+#endif
 #if !__has_feature(memory_sanitizer)
     GC_ASSERT(BUILTIN_TYPE(obj) == T_NONE);
     GC_ASSERT((flags & FL_WB_PROTECTED) == 0);
@@ -2550,7 +2564,7 @@ newobj_init(VALUE klass, VALUE flags, int wb_protected, rb_objspace_t *objspace,
     }
 
     // TODO: make it atomic, or ractor local
-    objspace->total_allocated_objects++;
+    //objspace->total_allocated_objects++;
 
 #if RGENGC_PROFILE
     if (wb_protected) {

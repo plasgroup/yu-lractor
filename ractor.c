@@ -20,6 +20,8 @@
 #include "yjit.h"
 #include "rjit.h"
 
+#include "inject.h"
+
 VALUE rb_cRactor;
 static VALUE rb_cRactorSelector;
 
@@ -545,6 +547,9 @@ ractor_wakeup(rb_ractor_t *r, enum rb_ractor_wait_status wait_status, enum rb_ra
 
     if (ractor_sleeping_by(r, wait_status)) {
         r->sync.wait.wakeup_status = wakeup_status;
+#ifdef LRACTOR_ENABLE
+        r->sync.wait.last_wakeup_status = wakeup_status;
+#endif
         rb_native_cond_broadcast(&r->sync.cond);
         return true;
     }
@@ -576,7 +581,11 @@ ractor_sleep_interrupt(void *ptr)
 
     RACTOR_LOCK(r);
     {
+        #ifdef LRACTOR_ENABLE
+        ractor_wakeup(r, wait_receiving | wait_taking | wait_yielding | wait_lractor, wakeup_by_interrupt);
+        #else
         ractor_wakeup(r, wait_receiving | wait_taking | wait_yielding, wakeup_by_interrupt);
+        #endif
     }
     RACTOR_UNLOCK(r);
 }
@@ -714,6 +723,35 @@ ractor_receive(rb_execution_context_t *ec, rb_ractor_t *cr)
 
     return v;
 }
+
+#ifdef LRACTOR_ENABLE
+void 
+ractor_wait_lractor(rb_execution_context_t *ec, rb_ractor_t *cr)
+{
+    ractor_sleep(ec, cr, wait_lractor);
+}
+
+void 
+ractor_weakup_lractor(void *ptr)
+{
+    //printf("wake up enter\n");
+    rb_ractor_t *r = ptr;
+
+    while (true)
+    {
+        RACTOR_LOCK(r);
+        {
+            if (ractor_wakeup(r, wait_lractor, wakeup_by_lractor_prepare))
+            {
+                RACTOR_UNLOCK(r);
+                break;
+            }
+        }
+        RACTOR_UNLOCK(r);
+    }
+}
+
+#endif
 
 #if 0
 static void
@@ -2336,7 +2374,9 @@ rb_ractor_terminate_all(void)
     rb_ractor_t *cr = vm->ractor.main_ractor;
 
     VM_ASSERT(cr == GET_RACTOR()); // only main-ractor's main-thread should kick it.
-
+#ifdef LRACTOR_ENABLE
+    inject_wake_up_all_lractor_for_cleanup_c(0);
+#endif
     if (vm->ractor.cnt > 1) {
         RB_VM_LOCK();
         {
@@ -3715,5 +3755,64 @@ ractor_local_value_set(rb_execution_context_t *ec, VALUE self, VALUE sym, VALUE 
     rb_id_table_insert(tbl, id, val);
     return val;
 }
+
+#ifdef LRACTOR_ENABLE
+
+rb_ractor_t*
+RACTOR_PTR_PUB(VALUE self)
+{
+    return RACTOR_PTR(self);
+}
+
+VALUE
+ractor_create_from_iseq_proc(rb_execution_context_t *ec, VALUE proc)
+{
+    VALUE rv = ractor_alloc(rb_cRactor);
+    rb_ractor_t *r = RACTOR_PTR(rv);
+    ractor_init(r, Qnil, Qnil);
+    r->pub.id = ractor_next_id();
+    RUBY_DEBUG_LOG("r:%u", r->pub.id);
+    rb_ractor_t *cr = rb_ec_ractor_ptr(ec);
+    r->verbose = cr->verbose;
+    r->debug = cr->debug;
+    r->direct_ractor_utility.is_ractor_direct = true;
+    r->direct_ractor_utility.is_end = false;
+    r->direct_ractor_utility.has_exception = false;
+    //r->direct_ractor_utility.
+    rb_yjit_before_ractor_spawn();
+    rb_rjit_before_ractor_spawn();
+    rb_thread_create_lractor(r, rb_ary_new(), proc);
+    return rv;
+}
+
+static enum obj_traverse_iterator_result
+lractor_flag_clear_check(VALUE obj)
+{
+    VM_ASSERT(!SPECIAL_CONST_P(obj));
+    if (RB_OBJ_RLOCAL_TEST(obj))
+    {
+        return traverse_cont;
+    }
+    return traverse_skip;
+}
+
+static enum obj_traverse_iterator_result
+lractor_flag_clear(VALUE obj)
+{
+    RB_FL_UNSET(obj, FL_RACTOR_LOCAL);
+    return traverse_cont;
+}
+
+VALUE 
+rb_lractor_flag_clear(VALUE obj)
+{
+    rb_obj_traverse(obj,
+                    lractor_flag_clear_check,
+                    null_leave, lractor_flag_clear);
+    return obj;
+}
+
+
+#endif
 
 #include "ractor.rbinc"

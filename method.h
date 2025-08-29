@@ -181,7 +181,9 @@ struct rb_method_definition_struct {
     int alias_count : 27;
     int complemented_count : 28;
     unsigned int no_redef_warning: 1;
-
+#ifdef LRACTOR_ENABLE
+    unsigned int builtin_method :1;
+#endif //LRACTOR_ENABLE
     union {
         rb_method_iseq_t iseq;
         rb_method_cfunc_t cfunc;

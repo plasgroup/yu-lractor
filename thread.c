@@ -853,6 +853,92 @@ thread_start_func_2(rb_thread_t *th, VALUE *stack_start)
 
 #ifdef LRACTOR_ENABLE
 
+#ifdef LRACTOR_ARRAY_AUTO_EXPAND
+
+static int64_t
+thread_sync_lractor_array_result(rb_ractor_t *r)
+{
+    VALUE result = r->lractor_exec_info.result;
+    if (r->lractor_exec_info.lractor_id != 0)
+    {
+        // inject_lractor_wait_sync_result_c(r->lractor_exec_info.lractor_id,
+        //                                 &(r->lractor_exec_info.notify.offset_begin));
+        inject_lractor_wait_sync_result_polling_c(r->lractor_exec_info.lractor_id,
+                                        &(r->lractor_exec_info.notify.offset_begin));
+    }
+    else {
+        r->lractor_exec_info.notify.offset_begin = 0;
+    }
+    if (UNLIKELY(!RB_TYPE_P(result, T_ARRAY) || inject_lractor_lractor_bad_result_c()))
+    {
+        inject_set_lractorlractor_bad_result_c(true);
+        if (r->lractor_exec_info.notify.next_offset_begin != NULL) {
+            //printf("rid:%ld find next can be notified\n", r->lractor_exec_info.lractor_id);
+            // inject_weak_up_lractor_sync_result_c(r->lractor_exec_info.lractor_id + 1,
+            //                                         r->lractor_exec_info.notify.next_offset_begin,
+            //                                         -1);
+            inject_weak_up_lractor_sync_result_polling_c(r->lractor_exec_info.lractor_id + 1,
+                                                    r->lractor_exec_info.notify.next_offset_begin,
+                                                    -1);
+            }
+        return -1;
+    }
+    //VM_ASSERT(RB_TYPE_P(result, T_ARRAY));
+    VALUE offset_begin = r->lractor_exec_info.notify.offset_begin;
+    VALUE output_ary = r->lractor_exec_info.output_array;
+    int64_t len = RARRAY_LEN(result);
+    int64_t offset_end = offset_begin + len;
+    int64_t output_len = RARRAY_LEN(output_ary);
+    //printf("rid:%ld start to copy outlen:%ld end:%ld\n", r->lractor_exec_info.lractor_id, output_len, offset_end);
+    // TO-DO len increase
+    if (offset_end > output_len)
+    {
+        while (true)
+        {
+            if (inject_lractors_get_finished_job_counter_c() >= r->lractor_exec_info.lractor_id)
+            {
+                break;
+            }
+        }
+        if (!inject_lractor_lractor_bad_result_c())
+        {
+            /* MAYBE UNSAFE!!!!!! */
+            RB_FL_SET(output_ary, FL_RACTOR_LOCAL);
+            output_len = offset_end * 2;
+            //rb_ary_reverse(output_ary, output_len);
+            rb_ary_resize(output_ary, output_len);
+            RB_FL_UNSET(output_ary, FL_RACTOR_LOCAL);
+        }
+    }
+    //printf("rid:%ld next ptr:%p\n", r->lractor_exec_info.lractor_id, r->lractor_exec_info.notify.next_offset_begin);
+    if (r->lractor_exec_info.notify.next_offset_begin != NULL) {
+        //printf("rid:%ld find next can be notified\n", r->lractor_exec_info.lractor_id);
+        // inject_weak_up_lractor_sync_result_c(r->lractor_exec_info.lractor_id + 1,
+        //                                         r->lractor_exec_info.notify.next_offset_begin,
+        //                                         offset_end);
+        inject_weak_up_lractor_sync_result_polling_c(r->lractor_exec_info.lractor_id + 1,
+                                                r->lractor_exec_info.notify.next_offset_begin,
+                                                offset_end);
+    }
+    if (offset_end != -1){
+        VALUE *ptr_to_flat_array_data;
+        RARRAY_PTR_USE(output_ary, ptr,
+            {
+                ptr_to_flat_array_data = ptr;
+            }
+        );
+        RARRAY_PTR_USE(result, ptr,
+            {
+                memcpy(ptr_to_flat_array_data + offset_begin, ptr, len * sizeof(ptr));
+            }
+        );
+        return offset_end;
+    }
+    return -1;
+}
+#else
+
+
 static int64_t
 thread_sync_lractor_array_result(rb_ractor_t *r)
 {
@@ -1004,6 +1090,8 @@ thread_sync_lractor_array_result(rb_ractor_t *r)
     }
     return -1;
 }
+
+#endif
 
 static int
 thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)

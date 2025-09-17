@@ -2,7 +2,7 @@
 #define RACTOR_DIRECT_H
 
 
-
+#include "vm_core.h"
 //typedef struct rb_ractor_direct_struct rb_ractor_direct_t;
 
 #ifndef rb_ractor_direct_t
@@ -48,6 +48,7 @@ struct rb_lractor_struct {
    int thread_num;
    int64_t reserved_array_len;
    VALUE output_array;
+   VALUE output_range_hint_ary;
 };
 
 

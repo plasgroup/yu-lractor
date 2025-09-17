@@ -249,6 +249,7 @@ struct rb_ractor_struct {
         int64_t total_lractors;
         int64_t final_len;
         VALUE output_array;
+        VALUE range_hint_array;
         struct{
             //int64_t padding[6];
             int64_t  offset_begin;

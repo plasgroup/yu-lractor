@@ -24,6 +24,7 @@
 #define INJECT_SATITISC_LRACTOR_TIME 7
 #define INJECT_STATISC_LRACTOR_RESULT 8
 #define INJECT_STATISC_LRACTOR_RUN_DURATION 9
+#define INJECT_STATISC_LRACTOR_ARRAY_EXPAND 10
 
 
 #ifdef LRACTOR_STATISC
@@ -156,6 +157,15 @@ int64_t inject_lractors_get_ready_to_sync_result_counter_c();
 void inject_lractors_ready_to_sync_result_counter_reset_c();
 void inject_lractors_ready_to_sync_result_counter_inc_c();
 
+
+
+//impl in range.c
+//impl in range.c
+bool rb_is_range_for_lractor(VALUE range);
+long rb_range_begin_for_lractor(VALUE range);
+long rb_range_end_for_lractor(VALUE range);
+bool rb_range_exclude_end_for_lractor_p(VALUE range);
+long rb_range_size_for_lractor(VALUE range);
 
 #ifdef INJECT_TIMER_ENABLE
 uint64_t inject_global_hrc_timer_now_c();

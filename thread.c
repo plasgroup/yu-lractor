@@ -855,6 +855,38 @@ thread_start_func_2(rb_thread_t *th, VALUE *stack_start)
 
 #ifdef LRACTOR_ARRAY_AUTO_EXPAND
 
+static int64_t 
+thread_lractor_array_result_by_hint(rb_ractor_t *r)
+{
+    VALUE result = r->lractor_exec_info.result;
+    if (UNLIKELY(!RB_TYPE_P(result, T_ARRAY) || inject_lractor_lractor_bad_result_c()))
+    {
+        inject_set_lractorlractor_bad_result_c(true);
+        return -1;
+    }
+    VALUE range = RARRAY_AREF(r->lractor_exec_info.range_hint_array, r->lractor_exec_info.lractor_id);
+    if (rb_range_size_for_lractor(range) != RARRAY_LEN(result)) {
+        inject_set_lractorlractor_bad_result_c(true);
+        r->direct_ractor_utility.lractor_status = lractor_has_exception;
+        return -1;
+    }
+    long beg = rb_range_begin_for_lractor(range);
+    long len = rb_range_size_for_lractor(range);
+    VALUE output_ary = r->lractor_exec_info.output_array;
+    VALUE *ptr_to_flat_array_data;
+    RARRAY_PTR_USE(output_ary, ptr,
+        {
+            ptr_to_flat_array_data = ptr;
+        }
+    );
+    RARRAY_PTR_USE(result, ptr,
+        {
+            memcpy(ptr_to_flat_array_data + beg, ptr, len * sizeof(ptr));
+        }
+    );
+    return len;
+}
+
 static int64_t
 thread_sync_lractor_array_result(rb_ractor_t *r)
 {
@@ -893,6 +925,10 @@ thread_sync_lractor_array_result(rb_ractor_t *r)
     // TO-DO len increase
     if (offset_end > output_len)
     {
+        #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_ARRAY_EXPAND)
+         thread_time_stamp_record_point_c("expand_enter");
+        //thread_inc_name_point_c("thread_do_start_enter","thread_do_start_end", "thread_do_start");
+        #endif
         while (true)
         {
             if (inject_lractors_get_finished_job_counter_c() >= r->lractor_exec_info.lractor_id)
@@ -900,6 +936,10 @@ thread_sync_lractor_array_result(rb_ractor_t *r)
                 break;
             }
         }
+        #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_ARRAY_EXPAND)
+         thread_time_stamp_record_point_c("expand_enter_barrier_out");
+         thread_inc_name_point_c("expand_enter","expand_enter_barrier_out", "expand_barrier_time");
+        #endif
         if (!inject_lractor_lractor_bad_result_c())
         {
             /* MAYBE UNSAFE!!!!!! */
@@ -909,6 +949,10 @@ thread_sync_lractor_array_result(rb_ractor_t *r)
             rb_ary_resize(output_ary, output_len);
             RB_FL_UNSET(output_ary, FL_RACTOR_LOCAL);
         }
+         #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_ARRAY_EXPAND)
+         thread_time_stamp_record_point_c("array_expand");
+         thread_inc_name_point_c("expand_enter","array_expand", "array_expand_time");
+        #endif
     }
     //printf("rid:%ld next ptr:%p\n", r->lractor_exec_info.lractor_id, r->lractor_exec_info.notify.next_offset_begin);
     if (r->lractor_exec_info.notify.next_offset_begin != NULL) {
@@ -1204,6 +1248,7 @@ thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)
          VALUE result = th->value;
          //printf("lractor flag_clear: %ld lrid:%d\n", th->value, r->direct_ractor_utility.lractor_id);
          th->ractor->lractor_exec_info.result = rb_lractor_flag_clear(result);
+        
          #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_CALC_FLAG_CLEAR)
          thread_time_stamp_record_point_c("flag_clear_end");
          thread_inc_name_point_c("thread_do_start_enter","flag_clear_end", "calc_flag_clear");
@@ -1216,7 +1261,15 @@ thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)
           #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_RUN_DURATION)
             thread_timer_end_rid_c(r->lractor_exec_info.lractor_id);
         #endif
-         int64_t copied_len = thread_sync_lractor_array_result(r);
+         int64_t copied_len = 0;
+        if (th->ractor->lractor_exec_info.range_hint_array != Qnil)
+         {
+            copied_len = thread_lractor_array_result_by_hint(r);
+         }
+         else {
+             copied_len = thread_sync_lractor_array_result(r);
+         }
+
          #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_LRACTOR_SYNC) || \
              (INJECT_CURRENT_SATITISC == INJECT_SATITISC_JOB)
          thread_time_stamp_record_point_c("result_sync_end");
@@ -1230,7 +1283,8 @@ thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)
          //thread_inc_name_point_c("result_sync_enter","result_sync_end", "result_sync");
          th->ractor->direct_ractor_utility.lractor_status = lractor_job_finished;
          //printf("lractor result has sync: %ld lrid:%d\n", th->value, r->direct_ractor_utility.lractor_id);
-         if (r->lractor_exec_info.lractor_id == r->lractor_exec_info.total_lractors - 1)
+         if ((r->lractor_exec_info.lractor_id == r->lractor_exec_info.total_lractors - 1)
+            && (r->lractor_exec_info.range_hint_array != Qnil))
          {
             // while (true)
             // {

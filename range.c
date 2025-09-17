@@ -28,6 +28,8 @@
 #include "internal/numeric.h"
 #include "internal/range.h"
 
+#include "inject.h"
+
 VALUE rb_cRange;
 static ID id_beg, id_end, id_excl;
 #define id_cmp idCmp
@@ -81,6 +83,7 @@ range_modify(VALUE range)
         rb_name_err_raise("`initialize' called twice", range, ID2SYM(idInitialize));
     }
 }
+
 
 /*
  *  call-seq:
@@ -2351,6 +2354,38 @@ range_count(int argc, VALUE *argv, VALUE range)
  * - #to_s: Returns a string representation of +self+ (uses #to_s).
  *
  */
+
+#ifdef LRACTOR_ENABLE
+bool 
+rb_is_range_for_lractor(VALUE range)
+{
+    return CLASS_OF(range) == rb_cRange;
+}
+
+long 
+rb_range_begin_for_lractor(VALUE range)
+{
+    return FIX2LONG(RANGE_BEG(range));
+}
+
+long 
+rb_range_end_for_lractor(VALUE range)
+{
+    return  FIX2LONG(RANGE_END(range));
+}
+
+long 
+rb_range_size_for_lractor(VALUE range)
+{
+    return  FIX2LONG(range_size(range));
+}
+
+bool 
+rb_range_exclude_end_for_lractor_p(VALUE range)
+{
+    return RBOOL(EXCL(range));
+}
+#endif
 
 void
 Init_Range(void)

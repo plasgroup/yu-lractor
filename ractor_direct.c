@@ -228,8 +228,10 @@ rb_lractor_new(VALUE self)
     ptr->last_result_flat = Qnil;
     ptr->reserved_array_len = 512;
     ptr->output_array = Qnil;
+    ptr->output_range_hint_ary = Qnil;
     return ret;
 }
+
 
 VALUE 
 rb_lractor_worker_th(VALUE self, VALUE th_num)
@@ -241,6 +243,54 @@ rb_lractor_worker_th(VALUE self, VALUE th_num)
     ptr->thread_num = FIX2INT(th_num);
     ptr->lractors_ptr = (rb_ractor_t**)inject_convert_lractor_val2ptr_c();
     return self;//rb_lractor_new_threads(FIX2INT(th_num));
+}
+
+void 
+rb_lractor_hint_range_ary_verify(VALUE hint_ary)
+{
+    VM_ASSERT(RB_TYPE_P(hint_ary, T_ARRAY));
+    long len = RARRAY_LEN(hint_ary);
+    if (len == 0)
+    {
+        rb_raise(rb_eRuntimeError,"lractor range hint array length is 0");
+    }
+    for (long idx = 0; idx < len; ++idx)
+    {
+        VALUE range = RARRAY_AREF(hint_ary, idx);
+        if (!rb_is_range_for_lractor(range)) {
+            rb_raise(rb_eRuntimeError,"lractor range hint ary's elements should be a range object");
+        }
+        if (!rb_range_exclude_end_for_lractor_p(range))
+        {
+            rb_raise(rb_eRuntimeError,"lractor range hint should have excluded end");
+        }
+        if (idx > 0) {
+            VALUE last_range = RARRAY_AREF(hint_ary, idx - 1);
+            long last_end = rb_range_end_for_lractor(last_range);
+            long current_beg = rb_range_end_for_lractor(range);
+            if (last_end != current_beg) {
+                rb_raise(rb_eRuntimeError,"lractor range hints should be consecutive");
+            }
+        }
+    } 
+}
+
+VALUE 
+rb_lractor_new_with_range_hint(VALUE self, VALUE hint_ary)
+{
+    rb_lractor_hint_range_ary_verify(hint_ary);
+    rb_lractor_t* ptr;
+    VALUE ret = TypedData_Make_Struct(rb_cLRactor, rb_lractor_t, &lractor_data_type, ptr);
+    ptr->lractors = inject_get_lractor_raw_ptr_c();
+    ptr->lractors_ptr = (rb_ractor_t**)inject_convert_lractor_val2ptr_c();
+    ptr->self = ret;
+    ptr->thread_num = 0;
+    ptr->last_result = Qnil;
+    ptr->last_result_flat = Qnil;
+    ptr->reserved_array_len = 512;
+    ptr->output_array = Qnil;
+    ptr->output_range_hint_ary = hint_ary;
+    return rb_lractor_worker_th(ret, INT2FIX(RARRAY_LEN(hint_ary)));
 }
 
 VALUE 
@@ -292,10 +342,25 @@ rb_lractor_launch_proc(VALUE self)
         #if INJECT_CURRENT_SATITISC == INJECT_SATITISC_SYNC
         thread_time_stamp_record_point_c("try_weakup");
          #endif
-        VALUE output_ary = rb_ary_new_capa(ptr->reserved_array_len);
-        //printf("reserved_array_len%ld\n", ptr->reserved_array_len);
-        ptr->output_array = output_ary;
-        rb_ary_resize(output_ary, ptr->reserved_array_len);
+        VALUE output_ary;
+        if (ptr->output_range_hint_ary != Qnil)
+        {
+            VALUE hint_ary = ptr->output_range_hint_ary;
+            long len = RARRAY_LEN(hint_ary);
+            long total_size = 0;
+            for (long idx = 0; idx < len; ++idx) {
+                total_size += rb_range_size_for_lractor(RARRAY_AREF(hint_ary, idx)); 
+            }
+            output_ary = rb_ary_new_capa(total_size);
+            //printf("reserved_array_len%ld\n", ptr->reserved_array_len);
+            ptr->output_array = output_ary;
+            rb_ary_resize(output_ary, total_size);
+        }else {
+            output_ary = rb_ary_new_capa(ptr->reserved_array_len);
+            //printf("reserved_array_len%ld\n", ptr->reserved_array_len);
+            ptr->output_array = output_ary;
+            rb_ary_resize(output_ary, ptr->reserved_array_len);
+        }
         inject_lractors_finished_job_counter_reset_c();
         inject_lractors_ready_to_sync_result_counter_reset_c();
         inject_set_lractorlractor_bad_result_c(false);
@@ -312,6 +377,7 @@ rb_lractor_launch_proc(VALUE self)
             r->lractor_exec_info.total_lractors = th_num;
             r->lractor_exec_info.output_array = output_ary;
             r->lractor_exec_info.final_len = -1;
+            r->lractor_exec_info.range_hint_array = ptr->output_range_hint_ary;
             if (i != 0)
             {
                 lractors_ptr[i-1]->lractor_exec_info.notify.next_offset_begin = &(r->lractor_exec_info.notify.offset_begin);
@@ -352,9 +418,12 @@ rb_lractor_launch_proc(VALUE self)
             rb_ractor_t *r = lractors_ptr[i];
             RARRAY_ASET(ret, i, r->lractor_exec_info.result);
         }
-        if (lractors_ptr[th_num-1]->lractor_exec_info.final_len != -1)
+        if (ptr->output_range_hint_ary == Qnil)
         {
-            rb_ary_resize(ptr->output_array, lractors_ptr[th_num-1]->lractor_exec_info.final_len);
+            if (lractors_ptr[th_num-1]->lractor_exec_info.final_len != -1)
+            {
+                rb_ary_resize(ptr->output_array, lractors_ptr[th_num-1]->lractor_exec_info.final_len);
+            }
         }
         //rb_gc_enable();
         //return ret;
@@ -455,17 +524,28 @@ rb_lractor_reserve_output_array_len(VALUE self, VALUE len)
     return self;
 }
 
+VALUE
+rb_lractor_output_range_hint(VALUE self, VALUE ary)
+{
+    rb_lractor_t* ptr;
+    TypedData_Get_Struct(self, rb_lractor_t, &lractor_data_type, ptr);
+    rb_lractor_hint_range_ary_verify(ary);
+    ptr->output_range_hint_ary = ary;
+    return self;
+}
+
 void Init_LRactor(void)
 {
     rb_cLRactor = rb_define_class("LRactor", rb_cObject);
     rb_undef_alloc_func(rb_cLRactor);
     rb_define_singleton_method(rb_cLRactor, "new", rb_lractor_new, 0);
     rb_define_method(rb_cLRactor, "worker", rb_lractor_worker_th, 1);
-    rb_define_method(rb_cLRactor,"share", rb_lractor_set_share_objs, -1);
+    rb_define_method(rb_cLRactor, "new_workers_by_range_hint", rb_lractor_new_with_range_hint, 1);
+    rb_define_method(rb_cLRactor, "share", rb_lractor_set_share_objs, -1);
     rb_define_method(rb_cLRactor, "launch", rb_lractor_launch_proc, 0);
     rb_define_method(rb_cLRactor, "get_result_array", rb_lractor_get_workers_result, 0);
     rb_define_method(rb_cLRactor, "get_flat_result_array",lractor_get_workers_last_result_flat, 0);
     rb_define_method(rb_cLRactor, "output_len_reserve_hint",rb_lractor_reserve_output_array_len, 1);
     rb_define_method(rb_cLRactor, "output_array",lractor_output_array, 0);
-}
+}   
 #endif

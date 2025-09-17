@@ -53,7 +53,7 @@ struct rb_lractor_struct {
 
 static const rb_data_type_t lractor_data_type = {
     "rb_lractor",
-    {0, 0, 0, 0},
+    {rb_lractor_gc_mark, 0, 0, 0},
     0, 0, RUBY_TYPED_FREE_IMMEDIATELY
 };
 

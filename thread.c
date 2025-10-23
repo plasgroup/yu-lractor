@@ -858,20 +858,26 @@ thread_start_func_2(rb_thread_t *th, VALUE *stack_start)
 static int64_t 
 thread_lractor_array_result_by_hint(rb_ractor_t *r)
 {
+    //printf("range_int enter %d %lu\n", r->direct_ractor_utility.lractor_id, r->lractor_exec_info.range_hint_array);;
     VALUE result = r->lractor_exec_info.result;
     if (UNLIKELY(!RB_TYPE_P(result, T_ARRAY) || inject_lractor_lractor_bad_result_c()))
     {
         inject_set_lractorlractor_bad_result_c(true);
         return -1;
     }
+    //printf("bad_result passs %d %lu\n", r->direct_ractor_utility.lractor_id, r->lractor_exec_info.range_hint_array);
+
     VALUE range = RARRAY_AREF(r->lractor_exec_info.range_hint_array, r->lractor_exec_info.lractor_id);
-    if (rb_range_size_for_lractor(range) != RARRAY_LEN(result)) {
+    long beg = rb_range_begin_for_lractor(range);
+    long len = rb_range_size_for_lractor(range);
+    //printf("range beg:%ld size:%ld result_len:%ld\n", beg, len, RARRAY_LEN(result));
+
+    if (len != RARRAY_LEN(result)) {
         inject_set_lractorlractor_bad_result_c(true);
         r->direct_ractor_utility.lractor_status = lractor_has_exception;
         return -1;
     }
-    long beg = rb_range_begin_for_lractor(range);
-    long len = rb_range_size_for_lractor(range);
+
     VALUE output_ary = r->lractor_exec_info.output_array;
     VALUE *ptr_to_flat_array_data;
     RARRAY_PTR_USE(output_ary, ptr,
@@ -1262,11 +1268,14 @@ thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)
             thread_timer_end_rid_c(r->lractor_exec_info.lractor_id);
         #endif
          int64_t copied_len = 0;
+         //printf("range_hint branch %d %lu\n", r->direct_ractor_utility.lractor_id, th->ractor->lractor_exec_info.range_hint_array);
         if (th->ractor->lractor_exec_info.range_hint_array != Qnil)
          {
+            //printf("range_hint %d %lu\n", r->direct_ractor_utility.lractor_id, th->ractor->lractor_exec_info.range_hint_array);
             copied_len = thread_lractor_array_result_by_hint(r);
          }
          else {
+            //printf("none range_hint %d %lu\n", r->direct_ractor_utility.lractor_id, th->ractor->lractor_exec_info.range_hint_array);
              copied_len = thread_sync_lractor_array_result(r);
          }
 
@@ -1284,7 +1293,7 @@ thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)
          th->ractor->direct_ractor_utility.lractor_status = lractor_job_finished;
          //printf("lractor result has sync: %ld lrid:%d\n", th->value, r->direct_ractor_utility.lractor_id);
          if ((r->lractor_exec_info.lractor_id == r->lractor_exec_info.total_lractors - 1)
-            && (r->lractor_exec_info.range_hint_array != Qnil))
+            && (r->lractor_exec_info.range_hint_array == Qnil))
          {
             // while (true)
             // {

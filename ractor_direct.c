@@ -267,7 +267,8 @@ rb_lractor_hint_range_ary_verify(VALUE hint_ary)
         if (idx > 0) {
             VALUE last_range = RARRAY_AREF(hint_ary, idx - 1);
             long last_end = rb_range_end_for_lractor(last_range);
-            long current_beg = rb_range_end_for_lractor(range);
+            long current_beg = rb_range_begin_for_lractor(range);
+            //printf("range:%ld %ld\n", last_end, current_beg);
             if (last_end != current_beg) {
                 rb_raise(rb_eRuntimeError,"lractor range hints should be consecutive");
             }

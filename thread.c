@@ -1164,25 +1164,25 @@ thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)
     RUBY_DEBUG_LOG("got lock. th:%u", rb_th_serial(th));
 
     // setup ractor
-    //rb_ractor_t *rr = th->ractor;
+    rb_ractor_t *rr = th->ractor;
     if (rb_ractor_status_p(th->ractor, ractor_blocking)) {
         //printf("ractor_blocking %d\n", rr->direct_ractor_utility.lractor_id);
         RB_VM_LOCK();
         {
-            //printf("ractor_blocking cs %d\n", rr->direct_ractor_utility.lractor_id);
+         //   printf("ractor_blocking cs %d\n", rr->direct_ractor_utility.lractor_id);
             rb_vm_ractor_blocking_cnt_dec(th->vm, th->ractor, __FILE__, __LINE__);
-            //printf("ractor_blocking dec %d\n", rr->direct_ractor_utility.lractor_id);
-            rb_ractor_t *r = th->ractor;
-            r->r_stdin = rb_io_prep_stdin();
-            //printf("ractor_blocking stdin %d\n", rr->direct_ractor_utility.lractor_id);
-            r->r_stdout = rb_io_prep_stdout();
-            //printf("ractor_blocking out %d\n", rr->direct_ractor_utility.lractor_id);
-            r->r_stderr = rb_io_prep_stderr();
-            //printf("ractor_blocking err %d\n", rr->direct_ractor_utility.lractor_id);
+            // printf("ractor_blocking dec %d\n", rr->direct_ractor_utility.lractor_id);
+            // rb_ractor_t *r = th->ractor;
+            // r->r_stdin = rb_io_prep_stdin();
+            // printf("ractor_blocking stdin %d\n", rr->direct_ractor_utility.lractor_id);
+            // r->r_stdout = rb_io_prep_stdout();
+            // printf("ractor_blocking out %d\n", rr->direct_ractor_utility.lractor_id);
+            // r->r_stderr = rb_io_prep_stderr();
+            // printf("ractor_blocking err out%d\n", rr->direct_ractor_utility.lractor_id);
             //printf("ractor_blocking cs end%d\n", rr->direct_ractor_utility.lractor_id);
         }
         RB_VM_UNLOCK();
-         //printf("ractor_blocking out %d\n", rr->direct_ractor_utility.lractor_id);
+        // printf("ractor_blocking out %d\n", rr->direct_ractor_utility.lractor_id);
     }
     // This assertion is not passed on win32 env. Check it later.
     // VM_ASSERT((size * sizeof(VALUE)) <= th->ec->machine.stack_maxsize);
@@ -1252,12 +1252,19 @@ thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)
          thread_inc_name_point_c("thread_do_start_enter","thread_do_start_end", "thread_do_start");
          #endif
          VALUE result = th->value;
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_FLAG_CLEAR)
+         thread_time_stamp_record_point_c("flag_clear_start");
+         #endif
          //printf("lractor flag_clear: %ld lrid:%d\n", th->value, r->direct_ractor_utility.lractor_id);
          th->ractor->lractor_exec_info.result = rb_lractor_flag_clear(result);
         
          #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_CALC_FLAG_CLEAR)
          thread_time_stamp_record_point_c("flag_clear_end");
          thread_inc_name_point_c("thread_do_start_enter","flag_clear_end", "calc_flag_clear");
+         #endif
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_FLAG_CLEAR)
+         thread_time_stamp_record_point_c("flag_clear_end");
+         thread_inc_name_point_c("flag_clear_start","flag_clear_end", "flag_clear");
          #endif
          //printf("lractor result: %ld lrid:%d\n", th->value, r->direct_ractor_utility.lractor_id);
          //thread_time_stamp_record_point_c("result_sync_enter");

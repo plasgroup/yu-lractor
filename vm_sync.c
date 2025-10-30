@@ -225,7 +225,11 @@ vm_barrier_finish_p(rb_vm_t *vm)
                    vm->ractor.blocking_cnt);
 
     VM_ASSERT(vm->ractor.blocking_cnt <= vm->ractor.cnt);
+    #ifdef LRACTOR_ENABLE
+    return vm->ractor.blocking_cnt + inject_get_managed_lractors_num_c() == vm->ractor.cnt;
+    #else
     return vm->ractor.blocking_cnt == vm->ractor.cnt;
+    #endif
 }
 
 void
@@ -257,12 +261,19 @@ rb_vm_barrier(void)
 
         // send signal
         rb_ractor_t *r = 0;
+        #ifndef LRACTOR_ENABLE
         ccan_list_for_each(&vm->ractor.set, r, vmlr_node) {
             if (r != cr) {
                 rb_ractor_vm_barrier_interrupt_running_thread(r);
             }
         }
-
+        #else
+        ccan_list_for_each(&vm->ractor.set, r, vmlr_node) {
+            if (r != cr && (!r->direct_ractor_utility.is_ractor_direct)) {
+                rb_ractor_vm_barrier_interrupt_running_thread(r);
+            }
+        }
+        #endif
         // wait
         while (!vm_barrier_finish_p(vm)) {
             rb_vm_cond_wait(vm, &vm->ractor.sync.barrier_cond);
@@ -278,6 +289,20 @@ rb_vm_barrier(void)
         ccan_list_for_each(&vm->ractor.set, r, vmlr_node) {
             rb_native_cond_signal(&r->barrier_wait_cond);
         }
+
+        #ifndef LRACTOR_ENABLE
+        ccan_list_for_each(&vm->ractor.set, r, vmlr_node) {
+            rb_native_cond_signal(&r->barrier_wait_cond);
+        }
+        #else
+
+        ccan_list_for_each(&vm->ractor.set, r, vmlr_node) {
+            if ((!r->direct_ractor_utility.is_ractor_direct))
+                rb_native_cond_signal(&r->barrier_wait_cond);
+        }
+
+        #endif
+
     }
 }
 

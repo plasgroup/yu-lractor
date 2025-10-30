@@ -114,6 +114,7 @@ rb_lractor_check_job_finish(VALUE lractor)
             //rb_gc_enable();
             rb_lractor_check_job_waitting(lractor);
             //printf("for loop try raise%d\n", i);
+            rb_gc_enable();
             rb_raise(rb_eRuntimeError,"lractor exception");
         }       
     }
@@ -189,11 +190,14 @@ rb_lractor_gc_mark(void *ptr)
     rb_gc_mark(lractor_ptr->self); 
     rb_gc_mark(lractor_ptr->shared_objs); 
     rb_gc_mark(lractor_ptr->last_result); 
+    rb_gc_mark(lractor_ptr->output_array); 
+    rb_gc_mark(lractor_ptr->output_range_hint_ary); 
 }
 
 VALUE
 rb_lractor_new_threads(int th_num_raw)
 {
+    rb_gc_disable();
     if (lractor_dummy_init_block == Qnil)
     {
         lractor_dummy_init_block = iseqw_s_compile_direct(rb_usascii_str_new_cstr(""));
@@ -203,6 +207,7 @@ rb_lractor_new_threads(int th_num_raw)
     {
         while (inject_get_managed_lractors_num_c() < th_num_raw)
         {
+            //printf("inject_get_managed_lractors_num_c %d\n", inject_get_managed_lractors_num_c());
             VALUE rv = ractor_create_from_iseq_proc(GET_VM()->ractor.main_thread->ec, lractor_dummy_init_block);
             rb_ractor_t *r = RACTOR_PTR_PUB(rv);
             r->direct_ractor_utility.lractor_id = inject_get_managed_lractors_num_c();
@@ -210,6 +215,7 @@ rb_lractor_new_threads(int th_num_raw)
             inject_lractor_add_ractor_c(rv);
         }
     }
+    rb_gc_enable();
     return Qnil;
 }
 
@@ -315,6 +321,7 @@ rb_lractor_set_share_objs(int argc, VALUE *objs, VALUE self)
 VALUE 
 rb_lractor_launch_proc(VALUE self)
 {
+    rb_gc_disable();
     //printf("rb_lractor_launch_proc\n");
     if (rb_block_given_p())
     {
@@ -326,7 +333,6 @@ rb_lractor_launch_proc(VALUE self)
         TypedData_Get_Struct(self, rb_lractor_t, &lractor_data_type, ptr);
         int th_num = ptr->thread_num;
         ptr->proc = rb_proc_isolate_bang(block);
-        //rb_gc_disable();
         rb_ractor_t** lractors_ptr = ptr->lractors_ptr;
         //printf("check waiting th:%d\n", ptr->thread_num);
         #if INJECT_CURRENT_SATITISC == INJECT_SATITISC_SYNC
@@ -426,7 +432,6 @@ rb_lractor_launch_proc(VALUE self)
                 rb_ary_resize(ptr->output_array, lractors_ptr[th_num-1]->lractor_exec_info.final_len);
             }
         }
-        //rb_gc_enable();
         //return ret;
         ptr->last_result = ret;
         #if INJECT_CURRENT_SATITISC == INJECT_SATITISC_MAIN
@@ -434,6 +439,7 @@ rb_lractor_launch_proc(VALUE self)
         thread_inc_name_point_c("proc_enter","proc_finish", "proc_used");
         #endif
     }
+    rb_gc_enable();
     return self;
 }
 

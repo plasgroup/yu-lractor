@@ -961,11 +961,15 @@ rb_method_entry_make(VALUE klass, ID mid, VALUE defined_class, rb_method_visibil
     if (RB_TYPE_P(orig_klass, T_MODULE)) {
         check_override_opt_method(klass, (VALUE)mid);
     }
+    
+    #ifdef LRACTOR_ENABLE
     bool _builtin_method_defined_flag();
     if (_builtin_method_defined_flag())
     {
         me->def->builtin_method = 1;
     }
+    #endif
+
     return me;
 }
 

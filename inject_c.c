@@ -380,6 +380,8 @@ Init_builtin_inject_c(void)
     rb_define_singleton_method(rb_cInject, "thread_timer_report_by_begin_rid", get_thread_timer_report_by_begin_rid, 0);
     rb_define_singleton_method(rb_cInject, "thread_timer_report_by_begin_all", get_thread_timer_report_by_begin_name_all, 0);
     rb_define_singleton_method(rb_cInject, "thread_inc_name_point_report", get_thread_inc_name_point_report, 0);
+    rb_define_singleton_method(rb_cInject, "thread_inc_name_point_report_map_array", get_thread_inc_name_point_report_map_array, 0);
+    rb_define_singleton_method(rb_cInject, "thread_time_stamp_clear", thread_time_stamp_clear, 0);
     //#if ATT_RACTOR_STATISTICS
     
     

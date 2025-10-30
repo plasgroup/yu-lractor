@@ -117,6 +117,8 @@ void inject_lractors_ready_to_sync_result_counter_inc();
 bool inject_lractor_lractor_bad_result();
 void inject_set_lractorlractor_bad_result(bool f);
 
+VALUE thread_time_stamp_clear(VALUE);
+VALUE get_thread_inc_name_point_report_map_array(VALUE self);
 
 #ifdef __cplusplus
 }

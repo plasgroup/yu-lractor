@@ -42,7 +42,7 @@ CROSS_COMPILING = @CROSS_COMPILING@
 DOXYGEN = @DOXYGEN@
 
 CXXSHARED = $(CXX) -shared
-CXXFLAGS = $(CCDLFLAGS) -march=x86-64 -mtune=generic -O3 -pipe -std=c++23 -fpermissive $(ARCH_FLAG)
+CXXFLAGS = $(CCDLFLAGS) -march=x86-64 -mtune=generic -O3 -pipe -std=c++26 -fpermissive $(ARCH_FLAG)
 
 prefix = @prefix@
 exec_prefix = @exec_prefix@

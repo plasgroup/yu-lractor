@@ -2378,6 +2378,10 @@ static void
 gc_continue(rb_objspace_t *objspace, rb_size_pool_t *size_pool, rb_heap_t *heap)
 {
 #ifdef LRACTOR_ENABLE
+    if (rb_inject_get_is_ractor_direct())
+    {
+        return;
+    }
     if (dont_gc_val() == FALSE) {
 #endif
         unsigned int lock_lev;
@@ -2398,7 +2402,7 @@ gc_continue(rb_objspace_t *objspace, rb_size_pool_t *size_pool, rb_heap_t *heap)
 
         gc_exit(objspace, gc_enter_event_continue, &lock_lev);
 #ifdef LRACTOR_ENABLE
-     }
+    }
 #endif
 }
 
@@ -9804,6 +9808,14 @@ gc_start_internal(rb_execution_context_t *ec, VALUE self, VALUE full_mark, VALUE
 
     return Qnil;
 }
+
+#ifdef LRACTOR_ENABLE
+VALUE
+gc_start_lractor_finish()
+{
+    return gc_start_internal(GET_EC(), Qnil, Qtrue, Qtrue, Qtrue, Qfalse);
+}
+#endif
 
 static int
 gc_is_moveable_obj(rb_objspace_t *objspace, VALUE obj)

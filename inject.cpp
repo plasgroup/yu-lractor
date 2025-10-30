@@ -380,6 +380,7 @@ thread_inc_name_point(const char* from, const char* to, const char* name)
     }
 }
 
+
 extern "C" void
 thread_timer_begin_name(const char *name)
 {
@@ -440,6 +441,17 @@ thread_timer_end_name(const char* name)
     //auto& now_timer = thread_id_timer_map_name[name][id_hash];
     //now_timer.timers.back().end = time_stmp;
 }
+
+extern "C" VALUE
+thread_time_stamp_clear(VALUE self)
+{
+    thread_id_time_stamp_map_name.clear();
+    thread_id_inc_name.clear();
+    thread_id_inc_time_name.clear();
+    thread_rid_timer_map.clear();
+    return Qnil;
+}
+
 
 void convert_thread_timer_2_vector_name(const char* name)
 {
@@ -549,6 +561,37 @@ get_thread_inc_name_point_report(VALUE self)
     return rb_usascii_str_new_cstr(ret_str.c_str());
 }
 
+
+extern "C" VALUE
+get_thread_inc_name_point_report_map_array(VALUE self)
+{
+    auto convert2string = [](auto &v){"[" + std::ranges::fold_left
+        (
+            v|std::views::drop(1)|std::views::transform([](auto x){return std::to_string(x);}),
+            std::to_string(v[0]),[](std::string s, auto x) { return s + ',' + x; }
+        ) + "]";};
+    std::string ret_str;
+    std::unordered_map<std::string, std::vector<double>> result_print_map;
+    for (auto &&[th, str_map]:thread_id_inc_name)
+    {
+        // ret_str += std::format("thread: {}\n", thread_hash{}(th));
+        for (auto &&[key, val]:str_map)
+        {
+            auto time = thread_id_inc_time_name[th][key];
+            auto used_avg = static_cast<double>(val) / static_cast<double>(time) /1000.0 / 1000.0;
+            if (!result_print_map.contains(key))
+            {
+                result_print_map.insert({ key, std::vector<double>{} });
+            }
+            result_print_map[key].push_back(val / 1000.0 / 1000.0);
+            // ret_str += std::format("{} record: {}\n", key, time);
+            // ret_str += std::format("total in {}: {} ms\n", key, val / 1000.0 / 1000.0);
+            // ret_str += std::format("average in {}: {} ms\n", key, used_avg);
+        }
+    }
+    ret_str = std::format("{}\n", result_print_map);
+    return rb_usascii_str_new_cstr(ret_str.c_str());
+}
 
 //uint64_t get_ractor_uint();
 

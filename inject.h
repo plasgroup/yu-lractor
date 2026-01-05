@@ -1,18 +1,26 @@
 #ifndef INJECT_CPP_H
 #define INJECT_CPP_H
 
+
+#ifndef DISABLE_LRACTOR
+    #define LRACTOR_COMPILE
+#endif
+
+#ifdef LRACTOR_COMPILE
+
 #define LRACTOR_ENABLE
+#define LRACTOR_STATISC
+#define INJECT_TIMER_ENABLE
+#endif
+
 #include <stdint.h>
 #include "ruby.h"
-#define INJECT_TIMER_ENABLE
 
 #define LRACTOR_ARRAY_AUTO_EXPAND
 
 #define LRACTOR_FINISHED 2
 #define LRACTOR_EXCEPTION 1
 
-
-#define LRACTOR_STATISC
 
 #define INJECT_SATITISC_NONE 0
 #define INJECT_SATITISC_MAIN 1

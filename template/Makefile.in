@@ -13,7 +13,7 @@ CHDIR = @CHDIR@
 exec = exec
 NULL = /dev/null
 PATH_SEPARATOR = @PATH_SEPARATOR@
-
+DISABLE_LRACTOR ?= 0
 #### Start of system configuration section. ####
 
 srcdir = @srcdir@
@@ -43,7 +43,9 @@ DOXYGEN = @DOXYGEN@
 
 CXXSHARED = $(CXX) -shared
 CXXFLAGS = $(CCDLFLAGS) -march=x86-64 -mtune=generic -O3 -pipe -std=c++26 -fpermissive $(ARCH_FLAG)
-
+ifeq ($(DISABLE_LRACTOR),1)
+  CXXFLAGS += -DDISABLE_LRACTOR
+endif
 prefix = @prefix@
 exec_prefix = @exec_prefix@
 bindir = @bindir@
@@ -87,6 +89,9 @@ CPPOUTFLAG = >
 ARCH_FLAG = @ARCH_FLAG@
 CFLAGS_NO_ARCH = @CFLAGS@
 CFLAGS = $(CFLAGS_NO_ARCH) $(ARCH_FLAG)
+ifeq ($(DISABLE_LRACTOR),1)
+  CFLAGS += -DDISABLE_LRACTOR
+endif
 cflags = @cflags@
 optflags = @optflags@
 debugflags = @debugflags@

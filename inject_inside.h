@@ -46,6 +46,7 @@ VALUE get_thread_timer_report_by_begin_rid(VALUE self);
 
 void thread_timer_begin_rid(size_t rid);
 void thread_timer_end_rid(size_t rid);
+void thread_timer_rid_clear();
 
 void thread_timer_begin_name(const char*);
 void thread_timer_end_name(const char*);

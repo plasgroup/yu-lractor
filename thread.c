@@ -1240,16 +1240,34 @@ thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)
          #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_CALC) || \
              (INJECT_CURRENT_SATITISC == INJECT_SATITISC_CALC_FLAG_CLEAR) || \
              (INJECT_CURRENT_SATITISC == INJECT_SATITISC_JOB) || \
-             (INJECT_CURRENT_SATITISC == INJECT_SATITISC_LRACTOR_TIME)
+             (INJECT_CURRENT_SATITISC == INJECT_SATITISC_LRACTOR_TIME) || \
+             (INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE_FROZEN_CHECK) || \
+             (INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE_METHOD_CHECK) || \
+             (INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE)
          thread_time_stamp_record_point_c("thread_do_start_enter");
          #endif
          //thread_timer_begin_name_c("lractor_job");
          //thread_timer_begin_c();
          //thread_timer_begin_rid_c(r->lractor_exec_info.lractor_id);
          SAVE_ROOT_JMPBUF(th, thread_do_start(th));
+        #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_RUN_DURATION)
+            thread_timer_end_rid_c(r->lractor_exec_info.lractor_id);
+        #endif
          #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_CALC)
          thread_time_stamp_record_point_c("thread_do_start_end");
          thread_inc_name_point_c("thread_do_start_enter","thread_do_start_end", "thread_do_start");
+         #endif
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE_FROZEN_CHECK)
+         thread_time_stamp_record_point_c("thread_do_start_end");
+         thread_inc_name_point_c("thread_do_start_enter","thread_do_start_end", "thread_do_start_unsafe_frozen");
+         #endif
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE_METHOD_CHECK)
+         thread_time_stamp_record_point_c("thread_do_start_end");
+         thread_inc_name_point_c("thread_do_start_enter","thread_do_start_end", "thread_do_start_unsafe_method");
+         #endif
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE)
+         thread_time_stamp_record_point_c("thread_do_start_end");
+         thread_inc_name_point_c("thread_do_start_enter","thread_do_start_end", "thread_do_start_unsafe");
          #endif
          VALUE result = th->value;
          #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_FLAG_CLEAR)
@@ -1271,9 +1289,6 @@ thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)
          #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_LRACTOR_SYNC)
          thread_time_stamp_record_point_c("result_sync_enter");
          #endif
-          #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_RUN_DURATION)
-            thread_timer_end_rid_c(r->lractor_exec_info.lractor_id);
-        #endif
          int64_t copied_len = 0;
          //printf("range_hint branch %d %lu\n", r->direct_ractor_utility.lractor_id, th->ractor->lractor_exec_info.range_hint_array);
         if (th->ractor->lractor_exec_info.range_hint_array != Qnil)

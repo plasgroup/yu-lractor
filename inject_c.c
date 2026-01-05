@@ -95,6 +95,13 @@ void thread_timer_end_rid_c(size_t rid)
     thread_timer_end_rid(rid);
 }
 
+VALUE 
+thread_timer_rid_clear_c(VALUE self)
+{
+    thread_timer_rid_clear();
+    return Qnil;
+}
+
 void thread_timer_begin_name_c(const char* name)
 {
     thread_timer_begin_name(name);
@@ -382,6 +389,7 @@ Init_builtin_inject_c(void)
     rb_define_singleton_method(rb_cInject, "thread_inc_name_point_report", get_thread_inc_name_point_report, 0);
     rb_define_singleton_method(rb_cInject, "thread_inc_name_point_report_map_array", get_thread_inc_name_point_report_map_array, 0);
     rb_define_singleton_method(rb_cInject, "thread_time_stamp_clear", thread_time_stamp_clear, 0);
+    rb_define_singleton_method(rb_cInject, "thread_timer_rid_clear", thread_timer_rid_clear_c, 0);
     //#if ATT_RACTOR_STATISTICS
     
     

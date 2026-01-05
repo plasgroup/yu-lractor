@@ -255,7 +255,16 @@ RBIMPL_SYMBOL_EXPORT_END()
 #ifdef LRACTOR_ENABLE
 bool rb_check_lractor_modify_gobal(VALUE obj);
 void rb_error_lractor_modify_obj();
-
+#if ((INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE_FROZEN_CHECK) || \
+    (INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE))
+static inline void
+rb_check_frozen_inline(VALUE obj)
+{
+    if (RB_UNLIKELY(RB_OBJ_FROZEN(obj))) {
+        rb_error_frozen_object(obj);
+    }
+}
+#else
 static inline void
 rb_check_frozen_inline(VALUE obj)
 {
@@ -268,6 +277,8 @@ rb_check_frozen_inline(VALUE obj)
     }
     //printf("modify_checked\n");
 }
+
+#endif
 
 static inline void
 rb_check_lractor_modify_inline(VALUE obj)

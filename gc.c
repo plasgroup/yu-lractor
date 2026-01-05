@@ -2382,8 +2382,9 @@ gc_continue(rb_objspace_t *objspace, rb_size_pool_t *size_pool, rb_heap_t *heap)
     {
         return;
     }
-    if (dont_gc_val() == FALSE) {
+    // if (dont_gc_val() == FALSE) {
 #endif
+     if (dont_gc_val() == FALSE) {
         unsigned int lock_lev;
         gc_enter(objspace, gc_enter_event_continue, &lock_lev);
 
@@ -2401,8 +2402,9 @@ gc_continue(rb_objspace_t *objspace, rb_size_pool_t *size_pool, rb_heap_t *heap)
         }
 
         gc_exit(objspace, gc_enter_event_continue, &lock_lev);
-#ifdef LRACTOR_ENABLE
     }
+#ifdef LRACTOR_ENABLE
+    // }
 #endif
 }
 

@@ -156,7 +156,7 @@ std::vector<thread_timer_record> thread_timer_records;
 std::unordered_map<size_t, thread_id_timer> thread_id_timer_map;
 std::unordered_map<size_t, size_t> thread_id_count_map;
 
-std::mutex thread_timer_mtx;
+std::shared_mutex thread_timer_mtx;
 
 std::unordered_map<size_t, thread_id_timer> thread_rid_timer_map;
 
@@ -177,9 +177,11 @@ thread_timer_begin()
             }
         }
     }
-    auto& now_timer = thread_id_timer_map[id_hash];
-    now_timer.timers.emplace_back(hrc_timer{});
-    now_timer.timers.back().begin = time_stmp;
+   {    std::shared_lock lock(thread_timer_mtx);
+        auto& now_timer = thread_id_timer_map[id_hash];
+        now_timer.timers.emplace_back(hrc_timer{});
+        now_timer.timers.back().begin = time_stmp;
+   }
 }
 
 extern "C" void
@@ -189,9 +191,11 @@ thread_timer_end()
     auto id = std::this_thread::get_id();
     std::hash<std::thread::id> hasher;
     size_t id_hash = hasher(id);
-
-    auto& now_timer = thread_id_timer_map[id_hash];
-    now_timer.timers.back().end = time_stmp;
+    {
+        std::shared_lock lock(thread_timer_mtx);
+        auto& now_timer = thread_id_timer_map[id_hash];
+        now_timer.timers.back().end = time_stmp;
+    }
 }
 
 
@@ -212,9 +216,12 @@ thread_timer_begin_rid(size_t rid)
             }
         }
     }
-    auto& now_timer = thread_rid_timer_map[rid];
-    now_timer.timers.emplace_back(hrc_timer{});
-    now_timer.timers.back().begin = time_stmp;
+    {
+        std::shared_lock lock(thread_timer_mtx);
+        auto& now_timer = thread_rid_timer_map[rid];
+        now_timer.timers.emplace_back(hrc_timer{});
+        now_timer.timers.back().begin = time_stmp;
+    }
 }
 
 extern "C" void
@@ -224,9 +231,23 @@ thread_timer_end_rid(size_t rid)
     // auto id = std::this_thread::get_id();
     // std::hash<std::thread::id> hasher;
     // size_t id_hash = hasher(id);
+    {
+        std::shared_lock lock(thread_timer_mtx);
+        auto& now_timer = thread_rid_timer_map[rid];
+        now_timer.timers.back().end = time_stmp;
+    }
+}
 
-    auto& now_timer = thread_rid_timer_map[rid];
-    now_timer.timers.back().end = time_stmp;
+extern "C" void
+thread_timer_rid_clear()
+{   
+    {
+        std::lock_guard lock(thread_timer_mtx);
+        for (auto&& [rid, timers]:thread_rid_timer_map)
+        {
+            timers.timers.clear();
+        }
+     }
 }
 
 

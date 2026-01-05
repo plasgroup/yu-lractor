@@ -4103,10 +4103,15 @@ vm_call_method_each_type(rb_execution_context_t *ec, rb_control_frame_t *cfp, st
       case VM_METHOD_TYPE_NOTIMPLEMENTED:
       case VM_METHOD_TYPE_CFUNC:
 #ifdef LRACTOR_ENABLE
+        #if ((INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE_METHOD_CHECK) || \
+            (INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE))
+            do{} while(0);
+        #else
         if (cme->def->builtin_method == 0 && GET_RACTOR()->direct_ractor_utility.is_ractor_direct)
         {
             rb_raise(rb_eRuntimeError,"lractor rumtimeerror");
         }
+        #endif
 #endif //LRACTOR_ENABLE
         CC_SET_FASTPATH(cc, vm_call_cfunc, TRUE);
         return vm_call_cfunc(ec, cfp, calling);

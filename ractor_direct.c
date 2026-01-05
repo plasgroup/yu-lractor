@@ -325,7 +325,10 @@ rb_lractor_launch_proc(VALUE self)
     //printf("rb_lractor_launch_proc\n");
     if (rb_block_given_p())
     {
-        #if INJECT_CURRENT_SATITISC == INJECT_SATITISC_MAIN
+        #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_MAIN) || \
+            (INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE_FROZEN_CHECK) || \
+            (INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE_METHOD_CHECK) || \
+            (INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE)
           thread_time_stamp_record_point_c("proc_enter");
         #endif
         VALUE block = rb_block_proc();
@@ -350,6 +353,10 @@ rb_lractor_launch_proc(VALUE self)
         thread_time_stamp_record_point_c("try_weakup");
          #endif
         VALUE output_ary;
+        #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_RUN_DURATION)
+            thread_timer_begin_rid_c(255);
+            thread_timer_end_rid_c(255);
+        #endif
         if (ptr->output_range_hint_ary != Qnil)
         {
             VALUE hint_ary = ptr->output_range_hint_ary;
@@ -437,6 +444,18 @@ rb_lractor_launch_proc(VALUE self)
         #if INJECT_CURRENT_SATITISC == INJECT_SATITISC_MAIN
         thread_time_stamp_record_point_c("proc_finish");
         thread_inc_name_point_c("proc_enter","proc_finish", "proc_used");
+        #endif
+        #if INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE_FROZEN_CHECK
+        thread_time_stamp_record_point_c("proc_finish");
+        thread_inc_name_point_c("proc_enter","proc_finish", "proc_used_unsafe_frozen");
+        #endif
+        #if INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE_METHOD_CHECK
+        thread_time_stamp_record_point_c("proc_finish");
+        thread_inc_name_point_c("proc_enter","proc_finish", "proc_used_unsafe_method");
+        #endif
+        #if INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE
+        thread_time_stamp_record_point_c("proc_finish");
+        thread_inc_name_point_c("proc_enter","proc_finish", "proc_used_unsafe");
         #endif
     }
     rb_gc_enable();

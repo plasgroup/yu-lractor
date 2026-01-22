@@ -22,6 +22,8 @@ void
 rb_call_inits(void)
 {
 #ifdef LRACTOR_ENABLE
+    CALL(IO);
+    CALL(IO_Buffer);
     enable_builtin_method_defined_flag();
 #endif
     CALL(default_shapes);
@@ -55,8 +57,6 @@ rb_call_inits(void)
     CALL(transcode);
     CALL(marshal);
     CALL(Range);
-    CALL(IO);
-    CALL(IO_Buffer)
     CALL(Dir);
     CALL(Time);
     CALL(Random);
@@ -96,6 +96,7 @@ rb_call_inits(void)
 void
 rb_call_builtin_inits(void)
 {
+    BUILTIN(io);
 #ifdef LRACTOR_ENABLE
     enable_builtin_method_defined_flag();
 #endif
@@ -104,7 +105,6 @@ rb_call_builtin_inits(void)
     BUILTIN(gc);
     BUILTIN(ractor);
     BUILTIN(numeric);
-    BUILTIN(io);
     BUILTIN(dir);
     BUILTIN(ast);
     BUILTIN(trace_point);

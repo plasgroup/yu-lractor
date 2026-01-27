@@ -21,9 +21,18 @@ static void Init_builtin_prelude(void);
 void
 rb_call_inits(void)
 {
-#ifdef LRACTOR_ENABLE
     CALL(IO);
     CALL(IO_Buffer);
+    CALL(Method);
+    CALL(RandomSeedCore);
+    CALL(Random);
+    CALL(Dir);
+    CALL(Proc);
+    CALL(Binding);
+    CALL(WeakMap);
+    CALL(Enumerator);
+    CALL(ISeq);
+#ifdef LRACTOR_ENABLE
     enable_builtin_method_defined_flag();
 #endif
     CALL(default_shapes);
@@ -32,8 +41,6 @@ rb_call_inits(void)
     CALL(TransientHeap);
 #endif
     CALL(vm_postponed_job);
-    CALL(Method);
-    CALL(RandomSeedCore);
     CALL(encodings);
     CALL(sym);
     CALL(var_tables);
@@ -57,20 +64,13 @@ rb_call_inits(void)
     CALL(transcode);
     CALL(marshal);
     CALL(Range);
-    CALL(Dir);
     CALL(Time);
-    CALL(Random);
     CALL(signal);
     CALL(load);
-    CALL(Proc);
-    CALL(Binding);
     CALL(Math);
     CALL(GC);
-    CALL(WeakMap);
-    CALL(Enumerator);
     CALL(Ractor);
     CALL(VM);
-    CALL(ISeq);
     CALL(Thread);
     CALL(Fiber_Scheduler);
     CALL(process);
@@ -88,8 +88,8 @@ rb_call_inits(void)
     // enable builtin loading
     CALL(builtin);
 #ifdef LRACTOR_ENABLE
-    CALL(LRactor);
     disable_builtin_method_defined_flag();
+    CALL(LRactor);
 #endif
 }
 

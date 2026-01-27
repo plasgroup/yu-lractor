@@ -24,7 +24,6 @@ rb_call_inits(void)
     CALL(IO);
     CALL(IO_Buffer);
     CALL(Method);
-    CALL(RandomSeedCore);
     CALL(Random);
     CALL(Dir);
     CALL(Proc);
@@ -32,6 +31,7 @@ rb_call_inits(void)
     CALL(WeakMap);
     CALL(Enumerator);
     CALL(ISeq);
+    CALL(Thread);
 #ifdef LRACTOR_ENABLE
     enable_builtin_method_defined_flag();
 #endif
@@ -71,8 +71,6 @@ rb_call_inits(void)
     CALL(GC);
     CALL(Ractor);
     CALL(VM);
-    CALL(Thread);
-    CALL(Fiber_Scheduler);
     CALL(process);
     CALL(Cont);
     CALL(Rational);
@@ -80,11 +78,12 @@ rb_call_inits(void)
     CALL(MemoryView);
     CALL(version);
     CALL(vm_trace);
+    CALL(Fiber_Scheduler);
     CALL(vm_stack_canary);
     CALL(ast);
     CALL(gc_stress);
     CALL(shape);
-
+    CALL(RandomSeedCore);
     // enable builtin loading
     CALL(builtin);
 #ifdef LRACTOR_ENABLE

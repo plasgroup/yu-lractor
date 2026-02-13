@@ -26,7 +26,7 @@
 #include <shared_mutex>
 #include <queue>
 #include <condition_variable>
-
+#include <barrier>
 /// auto gen for original_insn_labels
 //const std::string original_insn_names []
 //constexpr int i*n*s*n_len
@@ -44,6 +44,7 @@ struct hrc_timer{
     hrc_t begin;
     hrc_t end;
 };
+
 
 std::vector<hrc_timer> hrc_holder;
 std::queue<size_t> inject_hrc_reuse_pool;
@@ -238,6 +239,7 @@ thread_timer_end_rid(size_t rid)
     }
 }
 
+
 extern "C" void
 thread_timer_rid_clear()
 {   
@@ -249,7 +251,6 @@ thread_timer_rid_clear()
         }
      }
 }
-
 
 
 void convert_thread_timer_2_vector()
@@ -315,6 +316,51 @@ get_thread_timer_report_by_begin_rid(VALUE self)
     return rb_usascii_str_new_cstr(ret_str.c_str());
 }
 
+struct barrier_phase_time_t{
+    std::array<uint64_t, 4> record;
+};
+
+std::vector<barrier_phase_time_t> barrier_phase_recoder;
+
+extern "C" void 
+inject_barrier_phase_record_new()
+{
+    barrier_phase_recoder.emplace_back(barrier_phase_time_t{});
+} 
+
+extern "C" void 
+inject_barrier_phase_record(int phase){
+    auto current = std::chrono::high_resolution_clock::now();
+    barrier_phase_recoder.back().record[phase] = std::chrono::duration_cast<std::chrono::nanoseconds>(current.time_since_epoch()).count();
+} 
+
+std::string genreate_barrier_phase_report_report_string(int64_t ignore, int64_t div)
+{
+    std::stringstream ss;
+    std::vector<int64_t> barrier_phase_time(3);
+
+    for (auto&& r:barrier_phase_recoder|std::views::drop(ignore))
+    {
+          for (auto i:std::views::iota(0,3))
+          {
+            barrier_phase_time[i] += r.record[i + 1] - r.record[i];
+          }
+    //    ss << std::format("{} {} {} {}\n", r.record[0], r.record[1], r.record[2], r.record[3]);
+    }
+    auto barier_time =  barrier_phase_time | std::views::transform([&](auto x){return ((double)x)/1000.0/1000.0/div;})
+                            | std::ranges::to<std::vector<double>>();
+    ss << std::format("doall: {} ms\nflag_clear: {} ms\nreduction: {} ms\n",
+                          barier_time[0], barier_time[1], barier_time[2]);
+    return ss.str();
+}
+
+extern "C" VALUE
+get_barrier_phase_record(VALUE self, VALUE ignore, VALUE div)
+{
+    int64_t ignore_time = FIX2LONG(ignore);
+    auto ret_str = genreate_barrier_phase_report_report_string(ignore_time, FIX2LONG(div));
+    return rb_usascii_str_new_cstr(ret_str.c_str());
+}
 
 struct string_hash {
   using hash_type = std::hash<std::string_view>;
@@ -811,6 +857,58 @@ std::vector<std::unique_ptr<std::mutex>> managed_lractor_cv_mtx;
 std::vector<std::unique_ptr<std::condition_variable>> managed_lractor_cv;
 std::vector<lractor_sync_t> lractor_sync;
 
+
+class SimpleBarrier {
+    std::atomic<int> count;
+    int total_threads;
+
+public:
+    SimpleBarrier(int n) : count(n), total_threads(n) {}
+
+    void wait() {
+        count.fetch_sub(1);
+        if ( count.load(std::memory_order_acquire) == 0) {
+            count.store(total_threads, std::memory_order_release);
+        } else {
+            while (count.load(std::memory_order_acquire) != total_threads){
+                
+            }
+        }
+    }
+};
+
+
+std::unique_ptr<SimpleBarrier> barrier_holder_doall;
+std::unique_ptr<SimpleBarrier> barrier_holder_reduction;
+std::unique_ptr<std::barrier<>> barrier_holder;
+
+extern "C" void
+inject_init_barrier_holder(int64_t worker_num)
+{
+    barrier_holder_doall.reset(new SimpleBarrier(worker_num));
+    barrier_holder_reduction.reset(new SimpleBarrier(worker_num));
+}
+
+extern "C" void
+inject_barrier_arrive_doall()
+{
+     //barrier_holder->arrive_and_wait();
+    barrier_holder_doall->wait();
+}
+
+extern "C" void
+inject_barrier_arrive_reduction()
+{
+     //barrier_holder->arrive_and_wait();
+    barrier_holder_reduction->wait();
+}
+
+extern "C" void
+inject_init_barrier_arrive()
+{
+     barrier_holder->arrive_and_wait();
+    //barrier_holder->wait();
+}
 
 
 extern "C" void 

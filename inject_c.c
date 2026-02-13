@@ -374,6 +374,35 @@ bool _builtin_method_defined_flag()
     return builtin_method_defined_flag;
 }
 
+void inject_init_barrier_holder_c(int64_t worker_num)
+{
+     inject_init_barrier_holder(worker_num);
+}
+void inject_init_barrier_arrive_c()
+{
+    inject_init_barrier_arrive();
+}
+
+
+void inject_barrier_phase_record_new_c()
+{
+    inject_barrier_phase_record_new();
+}
+
+void inject_barrier_phase_record_c(int phase)
+{
+    inject_barrier_phase_record(phase);
+}
+
+void inject_barrier_arrive_doall_c()
+{
+    inject_barrier_arrive_doall();
+}
+
+void inject_barrier_arrive_reduction_c()
+{
+    inject_barrier_arrive_reduction();
+}
 
 VALUE rb_cInject;
 
@@ -390,6 +419,7 @@ Init_builtin_inject_c(void)
     rb_define_singleton_method(rb_cInject, "thread_inc_name_point_report_map_array", get_thread_inc_name_point_report_map_array, 0);
     rb_define_singleton_method(rb_cInject, "thread_time_stamp_clear", thread_time_stamp_clear, 0);
     rb_define_singleton_method(rb_cInject, "thread_timer_rid_clear", thread_timer_rid_clear_c, 0);
+    rb_define_singleton_method(rb_cInject, "get_barrier_phase_record", get_barrier_phase_record, 2);
     //#if ATT_RACTOR_STATISTICS
     
     

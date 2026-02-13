@@ -1235,7 +1235,7 @@ thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)
             thread_timer_begin_rid_c(r->lractor_exec_info.lractor_id);
         #endif
          r->direct_ractor_utility.data_not_received = false;
-         //printf("start to run %d\n", r->direct_ractor_utility.lractor_id);
+        //  printf("start to run %d\n", r->direct_ractor_utility.lractor_id);
          th->ractor->direct_ractor_utility.lractor_status = lractor_running;
          #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_CALC) || \
              (INJECT_CURRENT_SATITISC == INJECT_SATITISC_CALC_FLAG_CLEAR) || \
@@ -1250,6 +1250,7 @@ thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)
          //thread_timer_begin_c();
          //thread_timer_begin_rid_c(r->lractor_exec_info.lractor_id);
          SAVE_ROOT_JMPBUF(th, thread_do_start(th));
+        //  printf("thread_do_start finish %d\n", r->direct_ractor_utility.lractor_id);
         #if (INJECT_CURRENT_SATITISC == INJECT_STATISC_LRACTOR_RUN_DURATION)
             thread_timer_end_rid_c(r->lractor_exec_info.lractor_id);
         #endif
@@ -1269,13 +1270,30 @@ thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)
          thread_time_stamp_record_point_c("thread_do_start_end");
          thread_inc_name_point_c("thread_do_start_enter","thread_do_start_end", "thread_do_start_unsafe");
          #endif
+        //  printf("0 barrier before: %d\n", r->direct_ractor_utility.lractor_id);
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_BARRIER_EXP)
+            // printf("0 barrier before: %d", r->direct_ractor_utility.lractor_id);
+            inject_barrier_arrive_doall_c();
+            // printf("0 barrier arrived: %d\n", r->direct_ractor_utility.lractor_id);
+            if (r->direct_ractor_utility.lractor_id == 0)
+            {
+                inject_barrier_phase_record_c(1);
+            }
+         #endif
          VALUE result = th->value;
          #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_FLAG_CLEAR)
          thread_time_stamp_record_point_c("flag_clear_start");
          #endif
-         //printf("lractor flag_clear: %ld lrid:%d\n", th->value, r->direct_ractor_utility.lractor_id);
+        //  printf("lractor flag_clear: %ld lrid:%d\n", th->value, r->direct_ractor_utility.lractor_id);
          th->ractor->lractor_exec_info.result = rb_lractor_flag_clear(result);
-        
+        //  printf("1 barrier arrived: %d\n", r->direct_ractor_utility.lractor_id);
+         #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_BARRIER_EXP)
+            inject_barrier_arrive_reduction_c();
+            if (r->direct_ractor_utility.lractor_id == 0)
+            {
+                inject_barrier_phase_record_c(2);
+            }
+         #endif
          #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_CALC_FLAG_CLEAR)
          thread_time_stamp_record_point_c("flag_clear_end");
          thread_inc_name_point_c("thread_do_start_enter","flag_clear_end", "calc_flag_clear");
@@ -1330,7 +1348,7 @@ thread_start_func_2_lractor(rb_thread_t *th, VALUE *stack_start)
          inject_lractors_finished_job_counter_inc_c();
          //thread_time_stamp_record_point_c("worker_finish");
          //thread_inc_name_point_c("thread_do_start_enter","worker_finish", "worker_time");
-         //printf("try wake up main\n");
+        //  printf("try wake up main\n");
          inject_wake_up_main_c(0);
          //thread_timer_end_rid_c(r->lractor_exec_info.lractor_id);
          //thread_timer_end_name_c("lractor_job");

@@ -349,6 +349,11 @@ rb_lractor_launch_proc(VALUE self)
         //printf("checked th:%d\n", ptr->thread_num);
         inject_lractor_status_notified_set_c(false);
         set_lractor_stop_all(false);
+        #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_BARRIER_EXP)
+            inject_init_barrier_holder_c(th_num);
+            inject_barrier_phase_record_new_c();
+            inject_barrier_phase_record_c(0);
+        #endif
         #if INJECT_CURRENT_SATITISC == INJECT_SATITISC_SYNC
         thread_time_stamp_record_point_c("try_weakup");
          #endif
@@ -421,10 +426,10 @@ rb_lractor_launch_proc(VALUE self)
         thread_inc_name_point_c("wait_worker_enter","wait_worker_finish", "wait_worker_only");
         #endif
         //rb_lractor_check_job_finish(self);
-        //printf("finished\n");
+        // printf("finished\n");
         inject_lractor_data_ready_set_c(false);
         set_lractor_stop_all(true);
-        //printf("all stoped\n");
+        // printf("all stoped\n");
         VALUE ret = rb_ary_new_capa(th_num);
         rb_ary_resize(ret, th_num);
         for (int i = 0; i < th_num; ++i)
@@ -456,6 +461,9 @@ rb_lractor_launch_proc(VALUE self)
         #if INJECT_CURRENT_SATITISC == INJECT_SATITISC_UNSAFE
         thread_time_stamp_record_point_c("proc_finish");
         thread_inc_name_point_c("proc_enter","proc_finish", "proc_used_unsafe");
+        #endif
+        #if (INJECT_CURRENT_SATITISC == INJECT_SATITISC_BARRIER_EXP)
+            inject_barrier_phase_record_c(3);
         #endif
     }
     rb_gc_enable();

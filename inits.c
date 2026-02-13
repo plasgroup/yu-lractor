@@ -21,17 +21,6 @@ static void Init_builtin_prelude(void);
 void
 rb_call_inits(void)
 {
-    CALL(IO);
-    CALL(IO_Buffer);
-    CALL(Method);
-    CALL(Random);
-    CALL(Dir);
-    CALL(Proc);
-    CALL(Binding);
-    CALL(WeakMap);
-    CALL(Enumerator);
-    CALL(ISeq);
-    CALL(Thread);
 #ifdef LRACTOR_ENABLE
     enable_builtin_method_defined_flag();
 #endif
@@ -41,6 +30,14 @@ rb_call_inits(void)
     CALL(TransientHeap);
 #endif
     CALL(vm_postponed_job);
+#ifdef LRACTOR_ENABLE
+    disable_builtin_method_defined_flag();
+#endif
+    CALL(Method);
+#ifdef LRACTOR_ENABLE
+    enable_builtin_method_defined_flag();
+#endif
+    CALL(RandomSeedCore);
     CALL(encodings);
     CALL(sym);
     CALL(var_tables);
@@ -64,13 +61,54 @@ rb_call_inits(void)
     CALL(transcode);
     CALL(marshal);
     CALL(Range);
+#ifdef LRACTOR_ENABLE
+    disable_builtin_method_defined_flag();
+#endif
+    CALL(IO);
+    CALL(IO_Buffer)
+    CALL(Dir);
+#ifdef LRACTOR_ENABLE
+    enable_builtin_method_defined_flag();
+#endif
     CALL(Time);
+#ifdef LRACTOR_ENABLE
+    disable_builtin_method_defined_flag();
+#endif
+    CALL(Random);
+#ifdef LRACTOR_ENABLE
+    enable_builtin_method_defined_flag();
+#endif
     CALL(signal);
     CALL(load);
+#ifdef LRACTOR_ENABLE
+    disable_builtin_method_defined_flag();
+#endif
+    CALL(Proc);
+    CALL(Binding);
+#ifdef LRACTOR_ENABLE
+    enable_builtin_method_defined_flag();
+#endif
     CALL(Math);
     CALL(GC);
+    CALL(WeakMap);
+    CALL(Enumerator);
+#ifdef LRACTOR_ENABLE
+    disable_builtin_method_defined_flag();
+#endif
+#ifdef LRACTOR_ENABLE
+    enable_builtin_method_defined_flag();
+#endif
     CALL(Ractor);
     CALL(VM);
+#ifdef LRACTOR_ENABLE
+    disable_builtin_method_defined_flag();
+#endif
+    CALL(ISeq);
+    CALL(Thread);
+#ifdef LRACTOR_ENABLE
+    enable_builtin_method_defined_flag();
+#endif
+    CALL(Fiber_Scheduler);
     CALL(process);
     CALL(Cont);
     CALL(Rational);
@@ -78,24 +116,33 @@ rb_call_inits(void)
     CALL(MemoryView);
     CALL(version);
     CALL(vm_trace);
-    CALL(Fiber_Scheduler);
     CALL(vm_stack_canary);
     CALL(ast);
     CALL(gc_stress);
     CALL(shape);
-    CALL(RandomSeedCore);
+
     // enable builtin loading
     CALL(builtin);
 #ifdef LRACTOR_ENABLE
-    disable_builtin_method_defined_flag();
     CALL(LRactor);
+    disable_builtin_method_defined_flag();
 #endif
+    // CALL(IO);
+    // CALL(IO_Buffer);
+    // CALL(Method);
+    // CALL(Random);
+    // CALL(Dir);
+    // CALL(Proc);
+    // CALL(Binding);
+    // CALL(WeakMap);
+    // CALL(Enumerator);
+    // CALL(ISeq);
+    // CALL(Thread);
 }
 
 void
 rb_call_builtin_inits(void)
 {
-    BUILTIN(io);
 #ifdef LRACTOR_ENABLE
     enable_builtin_method_defined_flag();
 #endif
@@ -104,6 +151,7 @@ rb_call_builtin_inits(void)
     BUILTIN(gc);
     BUILTIN(ractor);
     BUILTIN(numeric);
+    BUILTIN(io);
     BUILTIN(dir);
     BUILTIN(ast);
     BUILTIN(trace_point);

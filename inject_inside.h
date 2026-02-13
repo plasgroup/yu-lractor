@@ -121,6 +121,22 @@ void inject_set_lractorlractor_bad_result(bool f);
 VALUE thread_time_stamp_clear(VALUE);
 VALUE get_thread_inc_name_point_report_map_array(VALUE self);
 
+
+void inject_init_barrier_holder(int64_t worker_num);
+void inject_init_barrier_arrive();
+
+void inject_barrier_arrive_doall();
+
+void inject_barrier_arrive_reduction();
+
+
+void inject_barrier_phase_record_new();
+
+void inject_barrier_phase_record(int phase);
+
+VALUE get_barrier_phase_record(VALUE self, VALUE ignore, VALUE div);
+
+
 #ifdef __cplusplus
 }
 #endif // __cplusplus

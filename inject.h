@@ -38,6 +38,7 @@
 #define INJECT_SATITISC_UNSAFE_FROZEN_CHECK 13
 #define INJECT_SATITISC_UNSAFE_METHOD_CHECK 14
 #define INJECT_SATITISC_UNSAFE 15
+#define INJECT_SATITISC_BARRIER_EXP 16
 
 #ifdef LRACTOR_STATISC
 #include "inject_lractor_statisc.h"
@@ -199,6 +200,18 @@ void thread_timer_end_c();
 
 void thread_timer_begin_name_c(const char*);
 void thread_timer_end_name_c(const char*);
+
+void inject_init_barrier_holder_c(int64_t worker_num);
+void inject_init_barrier_arrive_c();
+
+void inject_barrier_phase_record_new_c();
+
+void inject_barrier_phase_record_c(int phase);
+
+void inject_barrier_arrive_doall_c();
+
+void inject_barrier_arrive_reduction_c();
+
 #endif //INJECT_TIMER_ENABLE
 
 #endif

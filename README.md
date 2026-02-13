@@ -1,12 +1,26 @@
-[![Actions Status: MinGW](https://github.com/ruby/ruby/workflows/MinGW/badge.svg)](https://github.com/ruby/ruby/actions?query=workflow%3A"MinGW")
-[![Actions Status: RJIT](https://github.com/ruby/ruby/workflows/RJIT/badge.svg)](https://github.com/ruby/ruby/actions?query=workflow%3A"RJIT")
-[![Actions Status: Ubuntu](https://github.com/ruby/ruby/workflows/Ubuntu/badge.svg)](https://github.com/ruby/ruby/actions?query=workflow%3A"Ubuntu")
-[![Actions Status: Windows](https://github.com/ruby/ruby/workflows/Windows/badge.svg)](https://github.com/ruby/ruby/actions?query=workflow%3A"Windows")
-[![AppVeyor status](https://ci.appveyor.com/api/projects/status/0sy8rrxut4o0k960/branch/master?svg=true)](https://ci.appveyor.com/project/ruby/ruby/branch/master)
-[![Travis Status](https://app.travis-ci.com/ruby/ruby.svg?branch=master)](https://app.travis-ci.com/ruby/ruby)
-[![Cirrus Status](https://api.cirrus-ci.com/github/ruby/ruby.svg)](https://cirrus-ci.com/github/ruby/ruby/master)
+# LRactor project
 
-# What is Ruby?
+Compile evnioment: 
+- Currently only Linux is support
+- GCC 15.0
+
+### Compile  LRactor
+
+
+LRactor is build on CRuby
+
+Please follow https://github.com/ruby/ruby and https://github.com/rbenv/ruby-build/wiki#suggested-build-environment to install requirment
+
+Same as CRuby
+LRactor can be compiled by using following command
+``
+./autogen.sh
+./configure
+make -j
+``
+
+
+<!-- # What is Ruby?
 
 Ruby is an interpreted object-oriented programming language often
 used for web development. It also offers many scripting features
@@ -94,4 +108,4 @@ See ["Contributing to Ruby"](https://docs.ruby-lang.org/en/master/contributing_m
 
 Ruby was originally designed and developed by Yukihiro Matsumoto (Matz) in 1995.
 
-<matz@ruby-lang.org>
+<matz@ruby-lang.org> -->
